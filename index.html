@@ -774,7 +774,7 @@ async function summaryPdf(c, tg=0){
   if(RO.layout){
   page.drawRectangle({x:KX,y:top-16,width:LW,height:16,color:hex("4472C4")}); T(c.layout||"",KX+6,top-11.5,FB,9,C.white);
   ly=top-20; const lf=[C.g0,C.g1,C.g2,C.g3,C.g3]; const lc=[hex("404040"),hex("C55A11"),hex("548235"),hex("1F3864"),hex("7030A0")];
-  c.zones.forEach((z,i)=>{ cell(KX,ly,LW,11,lf[i]); const t=fit(z,FB,6.5,LW-4); T(t,KX+(LW-FB.widthOfTextAtSize(t,6.5))/2,ly-8,FB,6.5,lc[i]); ly-=11; });
+  zoneSf(c.zones, c).forEach((z,i)=>{ cell(KX,ly,LW,11,lf[i]); const z1=String(z).replace(/\s+/g," "); let zs=6.5; while(zs>5.25 && FB.widthOfTextAtSize(z1,zs)>LW-4) zs-=0.25; const t=fit(z1,FB,zs,LW-4); T(t,KX+(LW-FB.widthOfTextAtSize(t,zs))/2,ly-8,FB,zs,lc[i]); ly-=11; });
   try{ p = sheetPlan(c, c.planOpt||{}); }catch(e){ console.warn(e); }
   if(p){ ly -= 5; T("KEY", KX, ly-6, FB, 6.8, C.blue); ly -= 9;
     planKey(p, c).forEach(k=>{ page.drawRectangle({x:KX, y:ly-8, width:10, height:8, color:hex(k.fill.slice(1)), borderColor:C.line, borderWidth:.4}); T(k.name, KX+13, ly-6.5, FB, 6.3); ly -= 8; wrap(k.txt, F, 6, LW-13).slice(0,Math.max(2,5-tg)).forEach(l=>{ T(l, KX+13, ly-6, F, 6); ly -= 7; }); ly -= 2; });
@@ -2848,7 +2848,7 @@ function calcRenderOut(){
   for(let row=22; row<=30; row++){ const k = calcText(AW_S,"H"+row), v = calcText(AW_S,"J"+row); if(k) war.push([k,v]); }
   const tone = v => /^(No|Too|CALL|CONFIRM|REQUIRED)|REQUIRES/i.test(v) ? "warn" : /^(Yes|OK)/.test(v) ? "ok" : "";
   const grid = r.calc ? r.calc.grid : readGrid(B.snapshot(["Layout Engine"],46).Sheets["Layout Engine"]);
-  const legend = [27,28,29,30,31].map(rw=>calcText("Report","A"+rw)).filter(Boolean);
+  const legend = zoneSf([27,28,29,30,31].map(rw=>calcText("Report","A"+rw)).filter(Boolean), (CALC.roofs[CALC.active]||{}).calc);
   if(r.calc && r.calc.fpLabel && legend.length && /Prime/i.test(legend[0])) legend[0] = r.calc.fpLabel;
   const lfill = ["#F2F2F2","#F8CBAD","#C6E0B4","#A6A6A6","#A6A6A6"], ltxt = ["#14202e","#14202e","#14202e","#14202e","#14202e"];
   $("calcStatus").className = "cstat " + (okIn ? (r.calc ? "ok" : "warn") : "warn");
@@ -3591,6 +3591,12 @@ function planLegend(p){
   if(p.MA) L.push(p.perimRow ? "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only." : "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only.");
   if(p.flNote) L.push(p.flNote);
   return L;
+}
+/* zone lines with each zone's area (from the pressure table, which follows the outline when there is one); on the zone's last line */
+function zoneSf(lines, c){
+  const P = (c && c.press) || [], L = (lines||[]).map(String), zi = t => /^Field Prime/i.test(t) ? 0 : (m => m ? +m[1] : -1)(/^Zone \((\d)\)/.exec(t));
+  return L.map((t, k)=>{ const i = zi(t); if(i < 0 || /\bsf\b/.test(t) || L.slice(k+1).some(u=>zi(u) === i)) return t;
+    const a = parseFloat(String((P[i+1]||[])[5]||"").replace(/,/g, "")); return a > 0 ? t.trim() + " · " + Math.round(a).toLocaleString("en-US") + " sf" : t; });
 }
 function planSvg(c, opt){
   const p = sheetPlan(c, opt||{}); if(!p) return "";
