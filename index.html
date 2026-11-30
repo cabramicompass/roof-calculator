@@ -272,7 +272,7 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
       <div class="ctbtn"><button type="button" id="roofDup">Duplicate roof</button><button type="button" id="roofDel">Remove roof</button><button type="button" id="jobNew">New job</button></div></div>
     <div class="cgrid">
       <div class="cin">
-        <fieldset class="cset"><legend>Job (all roofs)</legend><div id="calcJob" class="cfields"></div></fieldset>
+        <fieldset class="cset"><legend>Job (all roofs)</legend><div id="calcJob" class="cfields"></div><div id="intakeBox" class="intake" hidden></div></fieldset>
         <fieldset class="cset"><legend>This roof</legend><div id="calcRoof" class="cfields"></div></fieldset>
         <fieldset class="cset asm"><legend>Assembly (these pick the approval)</legend><div id="calcAsmIn" class="cfields"></div></fieldset>
         <div id="calcSpec" class="cspec"></div>
@@ -2647,6 +2647,68 @@ function calcNewJob(render=true){
   if(typeof GEO !== "undefined"){ GEO.cands = []; GEO.prop = []; GEO.pick = -1; GEO.lat = null; GEO.lon = null; GEO.q = ""; GEO.msg = ""; GEO.edit = false; }
   if(render){ calcRenderForm(); calcRunAll(); try{ if(typeof geoRender === "function") geoRender(); }catch(e){} }
 }
+/* Job intake PDF: the fillable form sent to roofers. Its fields are named after the calculator inputs (B6, G6, G7 ...),
+   so a filled copy starts a new job with the same answers. The address goes through the map search like a typed one. */
+function intakeOpt(a, val){
+  const L = CALC.opts[a] || [], v = String(val||"").trim(); if(!v) return {o:null};
+  const n = s => String(s).toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ").trim(), nv = n(v);
+  let o = L.find(x=>n(x) === nv) || L.find(x=>nv.startsWith(n(x) + " ")) || L.find(x=>n(x).startsWith(nv));
+  if(!o && /^(unknown|not known)/i.test(v)) o = L.find(x=>/^Not (known|specified)/i.test(x));
+  if(!o && /^none/i.test(v)) o = L.find(x=>/^None/i.test(x));
+  if(o) return {o};
+  const num = parseFloat(v.replace(/[^\d.]/g, ""));   // a typed thickness: the largest listed thickness not over it
+  if(num > 0){ let best = null, bn = -1; for(const x of L){ const m = /^(\d+(?:\.\d+)?)"/.exec(x); if(m && +m[1] <= num + 1e-9 && +m[1] > bn){ best = x; bn = +m[1]; } }
+    if(best) return {o:best, note:`${v.replace(/"?$/, '"')} entered, closest listed is ${best}`}; }
+  return {o:null};
+}
+async function intakeImport(file){
+  let form;
+  try{ form = (await PDFLib.PDFDocument.load(await file.arrayBuffer(), {ignoreEncryption:true})).getForm(); }catch(e){ throw new Error("That file couldn't be read as a PDF."); }
+  const names = new Set(form.getFields().map(f=>f.getName()));
+  if(!["G6","G7","ADDR"].some(k=>names.has(k))) throw new Error("No intake form fields in that PDF. It may have been printed or flattened; send the fillable form back as is.");
+  const get = k => { if(!names.has(k)) return ""; const f = form.getField(k);
+    try{ if(f.getSelected) return String((f.getSelected()||[]).filter(x=>String(x).trim()).pop()||"").trim(); if(f.getText) return String(f.getText()||"").trim(); }catch(e){} return ""; };
+  calcNewJob(true);   // the job open now stays in History
+  const r = CALC.roofs[0], off = [], adj = [], lab = a => ((JOB_F.concat(ROOF_F)).find(f=>f.a===a)||{}).label || a;
+  const put = (a, v) => { if(!v) return; const m = intakeOpt(a, v), tgt = JOB_F.some(f=>f.a===a) ? CALC.job : r.v;
+    if(m.o){ tgt[a] = m.o; if(m.note) adj.push(lab(a) + ": " + m.note); } else off.push(lab(a) + ": " + v); };
+  CALC.job.B6 = get("B6");
+  ["B13","G13"].forEach(a=>put(a, get(a)));
+  ["G5","G6","G7","G8","EXINS","EXINT","F11","G12"].forEach(a=>put(a, get(a)));
+  const memb = get("MEMB_T");
+  if(memb){ const pvc = /PVC/i.test(memb); put("G14", pvc ? "FBC PVC" : "FBC TPO"); r.v.MEMB = /Fleece/i.test(memb) ? "FleeceBACK" : "BareBack"; }
+  if(/Adhered/i.test(r.v.G6||"") && /^None/i.test(r.v.F11||"")){ const o = (CALC.opts.G11||[]).find(x=>/^None/i.test(x)); if(o) r.v.G11 = o; }
+  const contr = get("CONTR"); let contrHit = "";
+  if(contr && typeof APPL !== "undefined" && APPL.list && $("apSel")){
+    const n = s => String(s).toLowerCase().replace(/\b(inc|llc|co|corp|company|the)\b|[^a-z0-9]/g, "");
+    const hits = APPL.list.filter(x=>n(x[1]) === n(contr)), m = hits.length ? hits : APPL.list.filter(x=>n(x[1]).startsWith(n(contr)) && n(contr).length >= 5);
+    if(m.length === 1){ $("apSel").value = m[0][0]; $("apSel").dispatchEvent(new Event("change")); contrHit = m[0][1]; } }
+  const contact = [get("CNAME"), get("CPHONE"), get("CMAIL")].filter(Boolean).join(" · "), addr = get("ADDR");
+  CALC.job.INTAKE = {file:file.name, addr, contr, contrHit, contact, date:get("DATE"), notes:get("NOTES"), kee:/KEE/i.test(memb), off, adj};
+  calcRenderForm(); calcSchedule(true); calcSave();
+  if(addr && typeof GEO !== "undefined"){
+    GEO.q = addr; GEO.open = true; geoRender(); const inp = $("geoQ"); if(inp) inp.value = addr;
+    document.dispatchEvent(new CustomEvent("intake:addr"));
+    try{ const L = await geoSuggest(addr); if(L.length) await geoSugPick(L[0]); else await geoFind(); }catch(e){ console.warn(e); }
+    if(GEO.pick >= 0 && GEO.cands[GEO.pick]){ await geoUse();
+      if(/HVHZ/i.test(CALC.job.B7||"")){ const want = /PVC/i.test(CALC.job.G14||"") ? /NOA.*PVC/i : /NOA.*TPO/i, o = (CALC.opts.G14||[]).find(x=>want.test(x)); if(o){ CALC.job.G14 = o; calcRenderForm(); calcSchedule(true); } } }
+    CALC.job.INTAKE.found = GEO.pick >= 0;
+  }
+  intakeRender(); calcSave(); histSave(true, true);
+}
+function intakeRender(){
+  const box = $("intakeBox"); if(!box) return; const I = CALC.job && CALC.job.INTAKE;
+  if(!I){ box.hidden = true; box.innerHTML = ""; return; }
+  const row = (k, v) => v ? `<div><b>${esc(k)}</b> ${esc(v)}</div>` : "";
+  box.hidden = false;
+  box.innerHTML = `<div class="ih"><b>From intake form</b><button type="button" id="intakeHide">Hide</button></div>`
+    + row("Address", I.addr ? I.addr + (I.found === false ? " (no building found: pick it on the map)" : "") : "")
+    + row("Contractor", I.contr ? I.contr + (I.contrHit ? " (picked from the Carlisle list)" : " (not on the Carlisle list: pick it below)") : "")
+    + row("Contact", I.contact) + row("Date", I.date)
+    + row("Membrane", I.kee ? "PVC KEE HP (approvals are for PVC)" : "")
+    + row("Rounded", (I.adj||[]).join("; ")) + row("Not on the calculator lists", (I.off||[]).join("; ")) + row("Notes", I.notes);
+  $("intakeHide").onclick = ()=>{ delete CALC.job.INTAKE; intakeRender(); calcSave(); };
+}
 function fieldHTML(f, val, scope){
   const id = "cf-" + f.a;
   if(f.type==="select"){
@@ -2680,7 +2742,7 @@ function calcRenderForm(){
       calcSchedule(el.dataset.s==="job");
     });
   });
-  calcRenderTabs(); calcGray();
+  calcRenderTabs(); calcGray(); intakeRender();
 }
 function calcRenderTabs(){
   $("roofTabs").innerHTML = CALC.roofs.map((r,i)=>`<button type="button" class="tab${i===CALC.active?" on":""}" data-i="${i}" role="tab" aria-selected="${i===CALC.active}">${esc(r.v.B5 || ("Roof " + (i+1)))}${r.err&&!r.calc?' <span class="dot" title="Needs inputs"></span>':""}</button>`).join("")
