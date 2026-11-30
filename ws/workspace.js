@@ -36,6 +36,7 @@
       <div class="ws-job"><b id="wsJob">New job</b><span id="wsJobSub"></span></div>
       <div class="ws-seg" role="tablist" aria-label="Sections"><button type="button" class="on" data-ws-go="1">Calculator</button><button type="button" data-ws-go="3">Submittal</button></div>
       <div class="ws-actions">
+        <button type="button" class="ws-btn" id="wsIntake" title="Start a new job from a filled-in Job Intake PDF">Import intake</button><input type="file" id="wsIntakeF" accept="application/pdf,.pdf" hidden>
         <button type="button" class="ws-btn" id="wsSave" title="Save this job to History now (it also saves automatically)">Save</button>
         <button type="button" class="ws-btn" id="wsHist" title="Saved jobs on this computer: reopen and change them">History</button>
         <button type="button" class="ws-btn primary" id="wsSum">Summary PDF</button>
@@ -122,6 +123,12 @@
     document.body.appendChild(hb);
     const histShow = on => { hb.hidden = !on; if(on && typeof histRender === "function"){ histRender(); setTimeout(()=>$("histQ").focus(), 50); } };
     $("wsHist").onclick = ()=>histShow(true);
+    $("wsIntake").onclick = ()=>$("wsIntakeF").click();
+    $("wsIntakeF").onchange = async ()=>{ const f = $("wsIntakeF").files[0], b = $("wsIntake"); $("wsIntakeF").value = ""; if(!f) return;
+      b.disabled = true; b.textContent = "Importing…"; S1.open = true;
+      try{ await intakeImport(f); b.textContent = "Imported ✓"; }catch(err){ console.error(err); b.textContent = "Not imported"; const ib = $("intakeBox"); if(ib){ ib.hidden = false; ib.innerHTML = `<div class="ih err"><b>Intake not imported</b></div><div>${esc(err.message || String(err))}</div>`; } }
+      b.disabled = false; clearTimeout(b._t); b._t = setTimeout(()=>{ b.textContent = "Import intake"; }, 2500); };
+    document.addEventListener("intake:addr", ()=>show("roof"));
     $("wsSave").onclick = ()=>{ const b = $("wsSave"); let ok = false;
       try{ if(typeof calcSave === "function") localStorage.setItem("csg-calc-draft", JSON.stringify(calcData())); ok = histSave(true, true); }catch(e){}
       b.textContent = ok ? "Saved ✓" : "Not saved"; b.title = ok ? "Saved to History at " + new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "Could not save: browser storage is full or blocked";

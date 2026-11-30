@@ -119,3 +119,9 @@ body.ws .ws-left .xspec select{font-size:13px;padding:5px 8px}
 .hrow .hb button[data-ho]{background:#0B4F9C;border-color:#0B4F9C;color:#fff}
 .hrow .hb .hdel{color:#9B1C1C}
 .hrow .hb em{font-size:12px;color:#0B4F9C;font-style:normal;font-weight:600}
+/* filled-in intake form: what came in that has no calculator field */
+.intake{margin:10px 0 0;padding:10px 12px;border:1px solid #D9E1EA;border-left:3px solid #0B4F9C;border-radius:8px;background:#F6F9FC;font-size:13px;line-height:1.45;color:#1F2A36}
+.intake .ih{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.intake .ih button{border:0;background:none;color:#0B4F9C;font:inherit;font-weight:600;cursor:pointer;padding:2px 4px}
+.intake .ih.err b{color:#B42318}
+.intake div b{font-weight:600}
