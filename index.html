@@ -2188,7 +2188,11 @@ function geoPickOption(id, county){
   const el = $("cf-" + id); if(!el || !county) return "";
   const n = x => String(x||"").toLowerCase().replace(/county|\(.*?\)|saint/g, m=>m === "saint" ? "st" : "").replace(/[^a-z]/g, "");
   const want = n(county), alt = want === "miamidade" ? "dade" : want;
-  const REG = {brevard:/space|melbourne/i, indianriver:/treasure/i, stlucie:/treasure/i, martin:/treasure/i, monroe:/keys/i};
+  const REG = {brevard:/space|melbourne/i, indianriver:/treasure/i, stlucie:/treasure/i, martin:/treasure/i, monroe:/keys/i,
+    escambia:/pensacola/i, santarosa:/pensacola/i, okaloosa:/pensacola/i, walton:/pensacola/i, bay:/panama/i, leon:/tallahassee/i, wakulla:/tallahassee/i, gadsden:/tallahassee/i, jefferson:/tallahassee/i,
+    duval:/jacksonville/i, nassau:/jacksonville/i, clay:/jacksonville/i, baker:/jacksonville/i, alachua:/gainesville/i, marion:/gainesville/i, stjohns:/augustine/i, flagler:/augustine/i, putnam:/augustine/i,
+    volusia:/daytona/i, orange:/orlando/i, seminole:/orlando/i, osceola:/orlando/i, lake:/orlando/i, polk:/lakeland/i, hillsborough:/tampa/i, pasco:/tampa/i, pinellas:/petersburg/i,
+    manatee:/sarasota/i, sarasota:/sarasota/i, lee:/fort myers/i, charlotte:/fort myers/i, collier:/naples/i};
   if(REG[want]){ const r = [...el.options].find(o=>REG[want].test(o.text)); if(r) return r.value || r.text; }
   const o = [...el.options].find(o=>n(o.text) === want) || [...el.options].find(o=>n(o.text).startsWith(want) || n(o.text) === alt || n(o.text).startsWith(alt));
   return o ? (o.value || o.text) : "";
@@ -2447,13 +2451,19 @@ function geoRender(){
 const IN_S = "Inputs & Results", AW_S = "Approvals & Warranty", AF_S = "Approval Finder";
 const FLUTE_BOTH = "Not known (show both)";   // flute direction not known: the sheet layout is drawn both ways
 const LOC_OTHER = "Other location (enter wind speed)";
+/* the rest of Florida: ASCE 7-22 Risk Category II (FBC 2023 Fig. 1609.3(1), FGDL contours windzones_cat2_asce7_22_jun21),
+   highest value found across each region (coast included), rounded up to 5 mph. Same "higher end" rule as the original list. */
+const LOC_EXTRA = [["Pensacola / Emerald Coast", 160], ["Panama City (Bay County)", 145], ["Tallahassee / Big Bend", 125], ["Jacksonville / First Coast", 130],
+  ["Gainesville / Ocala", 135], ["St. Augustine / Palm Coast", 135], ["Daytona / Volusia County", 145], ["Orlando / Central Florida", 140], ["Lakeland / Polk County", 140],
+  ["Tampa (Hillsborough, Pasco)", 145], ["St. Petersburg / Clearwater", 150], ["Sarasota / Bradenton", 155], ["Fort Myers / Cape Coral", 165], ["Naples / Collier County", 170]];
+const LOC_ORDER = ["Pensacola","Panama City","Tallahassee","Jacksonville","Gainesville","St. Augustine","Daytona","Orlando","Melbourne","Lakeland","Tampa","St. Petersburg","Sarasota","Treasure","Fort Myers","Palm Beach","Naples","Broward","Miami","Florida Keys"];
 const RC_OPTS = ["II (most buildings)","I (low hazard, e.g. storage)","III (schools, assembly, 300+ people)","IV (hospitals, fire, police, shelters)"];
 const SLOPES = ["1/8:12","1/4:12","1/2:12","3/4:12","1:12","1-1/2:12","2:12","3:12"];
 const slopeNum = s => { const m = String(s||"1/4:12").match(/^(?:(\d+)-)?(\d+)(?:\/(\d+))?:12/); if(!m) return 0.25; return (+(m[1]||0)) + (m[3] ? +m[2]/+m[3] : +m[2]); };
 const SLOPE_MAX = 12*Math.tan(7*Math.PI/180);   // ASCE 7-22 Fig. 30.3-2A covers roofs up to 7 degrees
 const JOB_F = [
   {a:"B6", label:"Project name", type:"text", ph:"Project name"},
-  {a:"B7", label:"Location", type:"select", help:"Sets the Risk Category II wind speed for that area (the higher end of each range). For a city not listed, pick Other location and enter V from the ASCE Hazard Tool (ascehazardtool.org) or FBC Figure 1609.3."},
+  {a:"B7", label:"Location", type:"select", help:"Sets the Risk Category II wind speed for that area (the higher end of each range; regions outside South Florida use the highest ASCE 7-22 / FBC 2023 map value in the region, rounded up to 5 mph). For a city not listed, pick Other location and enter V from the ASCE Hazard Tool (ascehazardtool.org) or FBC Figure 1609.3."},
   {a:"RC", label:"Risk category", type:"select", noCell:true, half:true, opts:RC_OPTS, help:"ASCE 7-22 Table 1.5-1. II covers most buildings. III: schools, assembly over 300 people, jails. IV: hospitals, fire and police stations, emergency shelters and operations centers. III and IV have their own, higher wind speed maps, so enter V for the address."},
   {a:"VUSER", label:"Wind speed V (mph)", type:"num", noCell:true, half:true, ph:"From location", help:"Leave blank to use the location value (Risk Category II). Required for Risk Category III or IV and for Other location. Get the ultimate V for the address and risk category from the ASCE Hazard Tool (ascehazardtool.org)."},
   {a:"B8", label:"Exposure", type:"select", help:"B: urban, suburban or wooded upwind for at least 2,600 ft or 20 × roof height, whichever is greater (1,500 ft if h ≤ 30 ft). D: open water or flat open ground upwind for 5,000 ft or 20 × height, whichever is greater, or the site is within 600 ft or 20 × height of that. C: everything else. ASCE 7-22 §26.7.3."},
@@ -2528,7 +2538,8 @@ function applyRoof(i){
   (CALC.locBase||[]).forEach(([a, b], k)=>{ B.set("Reference", "A"+(45+k), a); B.set("Reference", "B"+(45+k), b); });
   { const loc = CALC.job.B7, vu = parseFloat(CALC.job.VUSER);
     if(loc === LOC_OTHER){ B.set("Reference", "A45", LOC_OTHER); B.set("Reference", "B45", vu > 0 ? vu : null); }
-    else if(vu > 0){ const k = (CALC.locBase||[]).findIndex(x=>x[0]===loc); if(k >= 0) B.set("Reference", "B"+(45+k), vu); } }
+    else if(vu > 0 && (CALC.locBase||[]).some(x=>x[0]===loc)){ const k = (CALC.locBase||[]).findIndex(x=>x[0]===loc); B.set("Reference", "B"+(45+k), vu); }
+    else { const x = LOC_EXTRA.find(e=>e[0]===loc); if(x){ B.set("Reference", "A45", loc); B.set("Reference", "B45", vu > 0 ? vu : x[1]); } } }
   B.set("Wind Calc", "B13", slopeNum(r.v.SLOPE));
   B.set(AW_S, "N13", r.pick || CALC.defaults.N13 || "");
   B.set(AF_S, "AB70", r.override || "");
@@ -2630,7 +2641,8 @@ async function calcInit(){
     for(const f of JOB_F.concat(ROOF_F)){ if(f.noCell){ CALC.defaults[f.a] = f.opts ? f.opts[0] : ""; continue; } const v = CALC.book.value(IN_S, f.a); CALC.defaults[f.a] = (v===null||XLCalc.isE(v)) ? "" : String(v); }
     CALC.defaults.N13 = String(CALC.book.value(AW_S,"N13")||"");
     for(const f of JOB_F.concat(ROOF_F)) if(f.type==="select") CALC.opts[f.a] = f.opts || dvOptions(IN_S, f.a) || [];
-    if(!CALC.opts.B7.includes(LOC_OTHER)) CALC.opts.B7.push(LOC_OTHER);
+    { const rank = t => { const k = LOC_ORDER.findIndex(w=>String(t).startsWith(w)); return k < 0 ? 98 : k; };
+      CALC.opts.B7 = [...new Set(CALC.opts.B7.filter(t=>t !== LOC_OTHER).concat(LOC_EXTRA.map(x=>x[0])))].sort((p, q)=>rank(p) - rank(q)).concat([LOC_OTHER]); }
     CALC.defaults.SLOPE = "1/4:12";
     const d = calcLoadDraft();
     if(d && d.roofs && d.roofs.length) calcApplyData(d);
