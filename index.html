@@ -2523,6 +2523,7 @@ function applyRoof(i){
   const B = CALC.book, r = CALC.roofs[i];
   for(const f of JOB_F) if(!f.noCell) B.set(IN_S, f.a, CALC.job[f.a]);
   for(const f of ROOF_F) if(!f.noCell) B.set(IN_S, f.a, r.v[f.a]);
+  if(/^None/i.test(r.v.F11||"")) B.set(IN_S, "F12", "Any");   // no new insulation: a leftover insulation type must not screen out the approvals without insulation
   // wind speed: the workbook looks V up from the location table, so an entered V (or Other location) replaces that row for this run
   (CALC.locBase||[]).forEach(([a, b], k)=>{ B.set("Reference", "A"+(45+k), a); B.set("Reference", "B"+(45+k), b); });
   { const loc = CALC.job.B7, vu = parseFloat(CALC.job.VUSER);
@@ -2734,6 +2735,7 @@ function calcRenderForm(){
       if(el.dataset.s==="job") CALC.job[a] = v; else CALC.roofs[CALC.active].v[a] = v;
       if(el.dataset.s==="job"){ if(a==="B8") CALC.job.B8user = "1"; } else { const rv0 = CALC.roofs[CALC.active].v; if(a==="B5") delete rv0.B5auto; if(a==="B10") delete rv0.B10est; }
       { const rv = CALC.roofs[CALC.active].v, FAx = /Adhered/i.test(rv.G6||""), pick = (id, re) => { const e2 = $("cf-"+id); const o = e2 && [...e2.options].find(x=>re.test(x.value||x.text)); if(o){ rv[id] = o.value || o.text; e2.value = rv[id]; } };
+        if(a==="F11" && /^None/i.test(v)) pick("F12", /^Any/i);
         if(a==="F11" && FAx){ if(/^None/i.test(v)) pick("G11", /^None/i); else if(/^None/i.test(rv.G11||"")) pick("G11", /^Adhered/i); }
         if(a==="G11" && /^None/i.test(v)) pick("F11", /^None/i);
         if(a==="G11" && !/^None/i.test(v) && /^None/i.test(rv.F11||"")) pick("F11", /^Not/i);
