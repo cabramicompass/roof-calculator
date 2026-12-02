@@ -2237,7 +2237,9 @@ async function windMapJob(lat, lon){
 }
 /* V from the map for the job's risk category (0 when there is none, Risk Category I, or the HVHZ) */
 function vMap(j){ j = j || CALC.job || {}; const m = j.VMAP; if(!m || /HVHZ/i.test(j.B7||"")) return 0; const rc = String(j.RC||"II").split(" ")[0]; return +(rc === "III" ? m.III : rc === "IV" ? m.IV : rc === "II" ? m.II : 0) || 0; }
-function vMapHint(){ const el = $("cf-VUSER"); if(!el) return; const v = vMap(); el.placeholder = v ? "Map: " + v + " mph" : "From location"; }
+/* Risk Category III / IV value for the picked location, when the map has not given one */
+function vRegion(j){ j = j || CALC.job || {}; const rc = String(j.RC||"II").split(" ")[0], x = LOC_RC[j.B7||""]; return x && (rc === "III" || rc === "IV") ? x[rc === "III" ? 0 : 1] : 0; }
+function vMapHint(){ const el = $("cf-VUSER"); if(!el) return; const v = vMap(), g = v ? 0 : vRegion(); el.placeholder = v ? "Map: " + v + " mph" : g ? "Location: " + g + " mph" : "From location"; }
 async function geoApplyJob(b, all){
   const xs = b.pts.map(p=>p[0]), ys = b.pts.map(p=>p[1]), clat = (Math.min(...ys)+Math.max(...ys))/2, clon = (Math.min(...xs)+Math.max(...xs))/2;
   const county = await geoCounty(clat, clon), filled = [];
@@ -2485,6 +2487,9 @@ const LOC_OTHER = "Other location (enter wind speed)";
 const LOC_EXTRA = [["Pensacola / Emerald Coast", 160], ["Panama City (Bay County)", 145], ["Tallahassee / Big Bend", 125], ["Jacksonville / First Coast", 130],
   ["Gainesville / Ocala", 135], ["St. Augustine / Palm Coast", 135], ["Daytona / Volusia County", 145], ["Orlando / Central Florida", 140], ["Lakeland / Polk County", 140],
   ["Tampa (Hillsborough, Pasco)", 145], ["St. Petersburg / Clearwater", 150], ["Sarasota / Bradenton", 155], ["Fort Myers / Cape Coral", 165], ["Naples / Collier County", 170]];
+/* Risk Category III and IV for each location (not the HVHZ, where V is entered): highest ASCE 7-22 map value in the region,
+   rounded up to 5 mph (FBC 2023 Fig. 1609.3(2) and (3)). Used when no building has been found on the map. */
+const LOC_RC = {"Pensacola / Emerald Coast":[175, 185], "Panama City (Bay County)":[160, 165], "Tallahassee / Big Bend":[135, 140], "Jacksonville / First Coast":[145, 150], "Gainesville / Ocala":[140, 150], "St. Augustine / Palm Coast":[145, 155], "Daytona / Volusia County":[155, 160], "Orlando / Central Florida":[150, 160], "Melbourne / Space Coast":[170, 180], "Lakeland / Polk County":[150, 155], "Tampa (Hillsborough, Pasco)":[155, 160], "St. Petersburg / Clearwater":[160, 160], "Sarasota / Bradenton":[170, 175], "Treasure Coast (Vero, Ft. Pierce, Stuart)":[180, 190], "Fort Myers / Cape Coral":[180, 185], "Palm Beach County":[185, 190], "Naples / Collier County":[185, 195], "Florida Keys / Key West":[200, 200]};
 const LOC_ORDER = ["Pensacola","Panama City","Tallahassee","Jacksonville","Gainesville","St. Augustine","Daytona","Orlando","Melbourne","Lakeland","Tampa","St. Petersburg","Sarasota","Treasure","Fort Myers","Palm Beach","Naples","Broward","Miami","Florida Keys"];
 const RC_OPTS = ["II (most buildings)","I (low hazard, e.g. storage)","III (schools, assembly, 300+ people)","IV (hospitals, fire, police, shelters)"];
 const SLOPES = ["1/8:12","1/4:12","1/2:12","3/4:12","1:12","1-1/2:12","2:12","3:12"];
@@ -2494,7 +2499,7 @@ const JOB_F = [
   {a:"B6", label:"Project name", type:"text", ph:"Project name"},
   {a:"B7", label:"Location", type:"select", help:"Sets the Risk Category II wind speed for that area (the higher end of each range; regions outside South Florida use the highest ASCE 7-22 / FBC 2023 map value in the region, rounded up to 5 mph). For a city not listed, pick Other location and enter V from the ASCE Hazard Tool (asce7hazardtool.online) or FBC Figure 1609.3."},
   {a:"RC", label:"Risk category", type:"select", noCell:true, half:true, opts:RC_OPTS, help:"ASCE 7-22 Table 1.5-1. II covers most buildings. III: schools, assembly over 300 people, jails. IV: hospitals, fire and police stations, emergency shelters and operations centers. III and IV have their own, higher wind speed maps, so enter V for the address."},
-  {a:"VUSER", label:"Wind speed V (mph)", type:"num", noCell:true, half:true, ph:"From location", help:"Leave blank to use the ASCE 7-22 map value at the building found on the map (shown in the box, for the risk category picked), or the location value (Risk Category II) when no building has been found. Picking a Location by hand goes back to the location value. With no building found, required for Risk Category III or IV and for Other location. Get the ultimate V for the address and risk category from the ASCE Hazard Tool (asce7hazardtool.online)."},
+  {a:"VUSER", label:"Wind speed V (mph)", type:"num", noCell:true, half:true, ph:"From location", help:"Leave blank to use the ASCE 7-22 map value at the building found on the map (shown in the box, for the risk category picked), or the location value (Risk Category II) when no building has been found. Picking a Location by hand goes back to the location value. With no building found, Risk Category III and IV use the highest map value for the location. Required for Other location, and for Risk Category III or IV in Broward and Miami-Dade (HVHZ). Get the ultimate V for the address and risk category from the ASCE Hazard Tool (asce7hazardtool.online)."},
   {a:"B8", label:"Exposure", type:"select", help:"B: urban, suburban or wooded upwind for at least 2,600 ft or 20 × roof height, whichever is greater (1,500 ft if h ≤ 30 ft). D: open water or flat open ground upwind for 5,000 ft or 20 × height, whichever is greater, or the site is within 600 ft or 20 × height of that. C: everything else. ASCE 7-22 §26.7.3."},
   {a:"B9", label:"Enclosure", type:"select"},
   {a:"G14", label:"Approval source", type:"select", help:"FBC approvals for most of Florida. Miami-Dade NOA for HVHZ (Broward, Miami-Dade)."},
@@ -2565,7 +2570,7 @@ function applyRoof(i){
   if(/^None/i.test(r.v.F11||"")) B.set(IN_S, "F12", "Any");   // no new insulation: a leftover insulation type must not screen out the approvals without insulation
   // wind speed: the workbook looks V up from the location table, so an entered V (or Other location) replaces that row for this run
   (CALC.locBase||[]).forEach(([a, b], k)=>{ B.set("Reference", "A"+(45+k), a); B.set("Reference", "B"+(45+k), b); });
-  { const loc = CALC.job.B7, vu = parseFloat(CALC.job.VUSER) > 0 ? parseFloat(CALC.job.VUSER) : vMap();
+  { const loc = CALC.job.B7, vu = parseFloat(CALC.job.VUSER) > 0 ? parseFloat(CALC.job.VUSER) : (vMap() || vRegion());
     if(loc === LOC_OTHER){ B.set("Reference", "A45", LOC_OTHER); B.set("Reference", "B45", vu > 0 ? vu : null); }
     else if(vu > 0 && (CALC.locBase||[]).some(x=>x[0]===loc)){ const k = (CALC.locBase||[]).findIndex(x=>x[0]===loc); B.set("Reference", "B"+(45+k), vu); }
     else { const x = LOC_EXTRA.find(e=>e[0]===loc); if(x){ B.set("Reference", "A45", loc); B.set("Reference", "B45", vu > 0 ? vu : x[1]); } } }
@@ -2579,7 +2584,7 @@ function applyRoof(i){
 function calcMissing(r){
   const v = r.v || {}, j = CALC.job || {}, num = x => parseFloat(x) > 0, out = [];
   if(!String(j.B7||"").trim()) out.push(["B7","Location"]);
-  if(!(parseFloat(j.VUSER) > 0) && !(vMap(j) > 0)){
+  if(!(parseFloat(j.VUSER) > 0) && !(vMap(j) > 0) && !(vRegion(j) > 0)){
     if(j.B7 === LOC_OTHER) out.push(["VUSER","Wind speed V (Other location)"]);
     else if(/^I(II|V) /.test(j.RC||"")) out.push(["VUSER","Wind speed V for Risk Category " + String(j.RC).split(" ")[0] + " (ASCE Hazard Tool)"]); }
   if(!num(v.B10)) out.push(["B10","Roof height"]);
@@ -2603,7 +2608,7 @@ function calcSnapshot(i){
     try{ const ix = selIdx(); c.appr = ix ? {idx:ix, sys:dbVal(ix,"System No."), table:dbVal(ix,"Table"), page:dbVal(ix,"Approval Page"), doc:dbVal(ix,"Document"), zone:dbVal(ix,"Code Zone")} : null; }catch(e){ c.appr = null; } }
   if(c){ const rc = CALC.job.RC || RC_OPTS[0];
     c.raw = Object.assign({}, c.raw, {SLOPE: r.v.SLOPE || "1/4:12", RC: rc});
-    (c.info||[]).forEach(p=>{ if(p[0]==="Wind speed"){ const ent = parseFloat(CALC.job.VUSER) > 0, mp = !ent && vMap() > 0; if(ent && CALC.job.B7 !== LOC_OTHER) p[1] = String(p[1]).replace(/ – /, " (entered) – "); if(mp) p[1] = String(p[1]).replace(/ – /, " (ASCE 7-22 map at the building) – "); p[1] = String(p[1]).replace(LOC_OTHER, ent ? "entered for the site" : "the site") + ", Risk Category " + rc.split(" ")[0]; } });
+    (c.info||[]).forEach(p=>{ if(p[0]==="Wind speed"){ const ent = parseFloat(CALC.job.VUSER) > 0, mp = !ent && vMap() > 0; if(ent && CALC.job.B7 !== LOC_OTHER) p[1] = String(p[1]).replace(/ – /, " (entered) – "); if(mp) p[1] = String(p[1]).replace(/ – /, " (ASCE 7-22 map at the building) – "); else if(!ent && vRegion() > 0) p[1] = String(p[1]).replace(/ – /, " (highest Risk Category " + String(CALC.job.RC).split(" ")[0] + " map value for the location) – "); p[1] = String(p[1]).replace(LOC_OTHER, ent ? "entered for the site" : "the site") + ", Risk Category " + rc.split(" ")[0]; } });
     if(c.info && !c.info.some(p=>p[0]==="Roof slope")) c.info.push(["Roof slope", (r.v.SLOPE || "1/4:12") + " (entered)"]); }
   const need = calcMissing(r); if(need.length){ c = null; err = "Fill in " + need.map(x=>x[1]).join(", ") + " to see approvals."; }
   else if(slopeNum(r.v.SLOPE) > SLOPE_MAX + 1e-9){ c = null; err = "Roof slope " + r.v.SLOPE + " is over 7 degrees. This calculator covers low slope roofs only (ASCE 7-22 Fig. 30.3-2A); steeper roofs use Fig. 30.3-2B to 2I. Send this roof to Carlisle Design Services."; }
