@@ -118,7 +118,9 @@ details.alr .dr-actions button{padding:6px 10px;font-size:12.5px}
 .geosug{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:0 0 6px 6px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:260px;overflow:auto}
 .geosug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:7px 10px;cursor:pointer;color:var(--ink);font:inherit}
 .geosugmsg{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}.geosug button span{display:block;font-size:12px;color:var(--muted)}.geosug button:hover,.geosug button.on{background:var(--blue-soft)}
-.tr-wrap{border:1px solid var(--line);border-radius:6px;background:#fff;text-align:center}.tr-wrap canvas{display:inline-block;max-width:100%;max-height:70vh;width:auto;height:auto;cursor:crosshair;vertical-align:top}
+.tr-wrap{border:1px solid var(--line);border-radius:6px;background:#fff;text-align:center}.tr-wrap canvas{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;cursor:crosshair;transform-origin:0 0;touch-action:none}
+.tr-view{position:relative;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}.tr-view.pan canvas{cursor:grab}.tr-view.panning canvas{cursor:grabbing}
+.tr-zoom{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}.tr-zoom button{min-width:30px;padding:3px 8px;background:rgba(255,255,255,.92);font-weight:700}.tr-zoom span{align-self:center;font-size:12px;color:var(--mut,#555);background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px}
 label.f.cf.ro input{background:var(--panel);color:var(--muted)}
 .let-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .let-txt{width:100%;min-height:560px;font:12px/1.5 var(--mono);tab-size:18;-moz-tab-size:18;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 14px;resize:vertical;white-space:pre-wrap}
@@ -1716,7 +1718,7 @@ function edgeAddSpan(i, a, b){ const r = CALC.roofs[CALC.active], P = basePoly(r
 function edgeToggle(i){ edgeTap(i); }
 
 /* ---------- trace a roof outline on a shop drawing or roof plan (PDF or image): set the scale from one known dimension, click the corners ---------- */
-const TR = {rects:[], drag:null, img:null, file:null, page:1, pages:1, mode:"", scalePts:[], ftPerPx:0, pts:[], closed:false, roof:-1, w:0, h:0, ptPerPx:0, scales:[], scaleTxt:"", dark:null, snap:true, sheet:"", auto:null, autoMask:null, autoPick:0};
+const TR = {rects:[], drag:null, img:null, file:null, page:1, pages:1, mode:"", scalePts:[], ftPerPx:0, pts:[], closed:false, roof:-1, w:0, h:0, ptPerPx:0, scales:[], scaleTxt:"", dark:null, snap:true, sheet:"", auto:null, autoMask:null, autoPick:0, z:1, tx:0, ty:0};
 /* drawing scales: architectural (a" = 1'-0") and engineering (1" = N') -> feet per inch of paper */
 const TR_SCALES = [["1/16\" = 1'-0\"",16],["3/32\" = 1'-0\"",32/3],["1/8\" = 1'-0\"",8],["3/16\" = 1'-0\"",16/3],["1/4\" = 1'-0\"",4],["3/8\" = 1'-0\"",8/3],["1/2\" = 1'-0\"",2],["1\" = 10'",10],["1\" = 20'",20],["1\" = 30'",30],["1\" = 40'",40],["1\" = 50'",50],["1\" = 60'",60],["1\" = 100'",100]];
 function trScaleFind(txt){
@@ -1880,7 +1882,7 @@ async function trLoad(file, page){
       const url = URL.createObjectURL(file), im = new Image(); await new Promise((res, rej)=>{ im.onload = res; im.onerror = ()=>rej(new Error("Couldn't read that image")); im.src = url; });
       const sc = Math.min(1, 2600 / Math.max(im.width, im.height)); cv.width = im.width*sc; cv.height = im.height*sc; cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); TR.pages = 1; TR.page = 1; TR.ptPerPx = 0; TR.scales = []; TR.sheet = ""; TR.seg = null; TR.segIx = null; TR.dim = null;
     }
-    TR.img = cv; TR.file = file; TR.w = cv.width; TR.h = cv.height; TR.pts = []; TR.closed = false; TR.scalePts = []; TR.ftPerPx = 0; TR.scaleTxt = ""; TR.mode = "scale";
+    TR.img = cv; TR.file = file; TR.w = cv.width; TR.h = cv.height; TR.z = 1; TR.tx = TR.ty = 0; TR.angle = 0; TR.pts = []; TR.closed = false; TR.scalePts = []; TR.ftPerPx = 0; TR.scaleTxt = ""; TR.mode = "scale";
     { const id = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, D = new Uint8Array(cv.width*cv.height); for(let i=0, j=0; j<D.length; i+=4, j++) D[j] = (id[i]*0.3 + id[i+1]*0.59 + id[i+2]*0.11) < 150 ? 1 : 0; TR.dark = D;
       const A = new Uint8Array(cv.width*cv.height); for(let i=0, j=0; j<A.length; i+=4, j++) A[j] = (id[i]*0.3 + id[i+1]*0.59 + id[i+2]*0.11) < 200 ? 1 : 0; TR.autoMask = A; }
     TR.auto = null;
@@ -2034,7 +2036,7 @@ function trHtml(){
       ${has ? `<button type="button" id="trScale" class="${TR.mode==="scale"?"primary":""}">${TR.ptPerPx ? "Or set scale by a known dimension" : "1 · Set scale"}</button><span id="trScaleIn" ${TR.scalePts.length===2 && !TR.ftPerPx ? "" : "hidden"}>that is <input type="text" id="trFt" style="width:70px" inputmode="decimal"> ft <button type="button" id="trFtGo">Apply</button></span>
       <button type="button" id="trBox" class="${TR.mode==="box"?"primary":""}" ${TR.ftPerPx ? "" : "disabled"}>Draw boxes</button><button type="button" id="trTrace" class="${TR.mode==="trace"?"primary":""}" ${TR.ftPerPx ? "" : "disabled"}>Click corners</button><label class="alr-chk"><input type="checkbox" id="trSnapCk"${TR.snap?" checked":""}> Snap to drawn corners</label><button type="button" id="trUndo">Undo</button><button type="button" id="trClear">Clear outline</button>
       ` : ""}<span id="trSt" class="status"></span></div>
-    ${has ? `<div class="tr-wrap"><canvas id="trCv" width="${TR.w}" height="${TR.h}"></canvas></div><p class="hint" id="trInfo"></p>` : ""}
+    ${has ? `<div class="tr-wrap"><div class="tr-view" id="trView"><canvas id="trCv" width="${TR.w}" height="${TR.h}"></canvas><div class="tr-zoom"><span id="trZl"></span><button type="button" id="trZin" title="Zoom in">+</button><button type="button" id="trZout" title="Zoom out">−</button><button type="button" id="trZfit" title="Show the whole sheet">Fit</button></div></div></div><p class="hint" id="trInfo"></p>` : ""}
   </div></div>`;
 }
 function trRender(){
@@ -2058,9 +2060,28 @@ function trRender(){
   $("trClear").onclick = ()=>{ TR.pts = []; TR.rects = []; TR.closed = false; if(TR.mode === "auto"){ TR.mode = "box"; trRender(); } else trDraw(); };
   if($("trAdd")) $("trAdd").onclick = trAddToSubmittal;
   if($("trFtGo")) $("trFtGo").onclick = ()=>{ const ft = parseFloat($("trFt").value); const [a,b] = TR.scalePts; if(!(ft>0) || !a || !b) return; TR.ftPerPx = ft / Math.hypot(b[0]-a[0], b[1]-a[1]); TR.scalePts = []; if(TR.closed && TR.auto && TR.auto.cands.length){ TR.mode = "auto"; trRender(); trCommit(); } else { TR.mode = TR.closed ? "trace" : "box"; trRender(); if(TR.closed) trCommit(); } };
-  const cv = $("trCv");
+  const cv = $("trCv"), view = $("trView");
+  /* zoom and pan: wheel or pinch zooms at the pointer; drag to pan (Space-drag or right-drag while drawing boxes) */
+  const fitW = () => view.clientWidth || 1, fitH = () => view.clientHeight || 1;
+  const zApply = () => { TR.z = Math.max(1, Math.min(8, TR.z)); TR.tx = Math.min(0, Math.max(fitW()*(1-TR.z), TR.tx)); TR.ty = Math.min(0, Math.max(fitH()*(1-TR.z), TR.ty));
+    cv.style.transform = TR.z > 1 ? `translate(${TR.tx}px,${TR.ty}px) scale(${TR.z})` : ""; view.classList.toggle("pan", TR.z > 1 && TR.mode !== "box"); const l = $("trZl"); if(l) l.textContent = TR.z > 1 ? Math.round(TR.z*100) + "%" : ""; };
+  const zoomAt = (f, cx, cy) => { const z0 = TR.z, z1 = Math.max(1, Math.min(8, z0*f)); TR.tx = cx - (cx - TR.tx) * z1/z0; TR.ty = cy - (cy - TR.ty) * z1/z0; TR.z = z1; zApply(); trDraw(); };
+  view.addEventListener("wheel", e=>{ e.preventDefault(); const rc = view.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), e.clientX - rc.left, e.clientY - rc.top); }, {passive:false});
+  $("trZin").onclick = ()=>zoomAt(1.5, fitW()/2, fitH()/2); $("trZout").onclick = ()=>zoomAt(1/1.5, fitW()/2, fitH()/2); $("trZfit").onclick = ()=>{ TR.z = 1; TR.tx = TR.ty = 0; zApply(); trDraw(); };
+  cv.oncontextmenu = e=>{ if(TR.z > 1) e.preventDefault(); };
+  let pan = null, space = false, moved = false;
+  trRender.key && (document.removeEventListener("keydown", trRender.key), document.removeEventListener("keyup", trRender.key));
+  trRender.key = e=>{ if(e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||""))){ space = e.type === "keydown"; if(space && view.matches(":hover")) e.preventDefault(); } };
+  document.addEventListener("keydown", trRender.key); document.addEventListener("keyup", trRender.key);
+  cv.addEventListener("pointerdown", e=>{ moved = false; if(TR.z <= 1) return; if(TR.mode === "box" && !space && e.button === 0) return;
+    pan = {x:e.clientX, y:e.clientY, tx:TR.tx, ty:TR.ty, id:e.pointerId}; }, true);
+  cv.addEventListener("pointermove", e=>{ if(!pan) return; const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if(!moved && Math.hypot(dx, dy) < 5) return;
+    if(!moved){ moved = true; view.classList.add("panning"); try{ cv.setPointerCapture(pan.id); }catch(err){} } TR.tx = pan.tx + dx; TR.ty = pan.ty + dy; zApply(); e.stopImmediatePropagation(); }, true);
+  cv.addEventListener("pointerup", e=>{ if(pan){ pan = null; view.classList.remove("panning"); } }, true);
+  cv.addEventListener("click", e=>{ if(moved){ moved = false; e.stopImmediatePropagation(); } }, true);
+  zApply();
   const at = e => { const rc = cv.getBoundingClientRect(); return [(e.clientX - rc.left) * cv.width / rc.width, (e.clientY - rc.top) * cv.height / rc.height, 12 * cv.width / rc.width]; };
-  cv.onpointerdown = e=>{ if(TR.mode !== "box") return; e.preventDefault(); const [x, y, tol] = at(e); let p = trSnap(x, y, tol); p = [trSnapEdge(p[0], 0, tol), trSnapEdge(p[1], 1, tol)]; TR.drag = {a:p, b:p, tol}; try{ cv.setPointerCapture(e.pointerId); }catch(err){} };
+  cv.onpointerdown = e=>{ if(TR.mode !== "box" || e.button !== 0 || space) return; e.preventDefault(); const [x, y, tol] = at(e); let p = trSnap(x, y, tol); p = [trSnapEdge(p[0], 0, tol), trSnapEdge(p[1], 1, tol)]; TR.drag = {a:p, b:p, tol}; try{ cv.setPointerCapture(e.pointerId); }catch(err){} };
   cv.onpointermove = e=>{ if(!TR.drag) return; const [x, y] = at(e); TR.drag.b = [x, y]; trDraw(); };
   cv.onpointerup = e=>{ if(!TR.drag) return; const [x, y, tol] = at(e); let b = trSnap(x, y, tol); b = [trSnapEdge(b[0], 0, tol), trSnapEdge(b[1], 1, tol)]; const a = TR.drag.a; TR.drag = null;
     if(Math.abs(b[0]-a[0]) > tol && Math.abs(b[1]-a[1]) > tol){ TR.rects.push([Math.min(a[0],b[0]), Math.min(a[1],b[1]), Math.max(a[0],b[0]), Math.max(a[1],b[1])]); trBoxCommit(); } trDraw(); };
@@ -2070,7 +2091,10 @@ function trRender(){
     if(TR.mode !== "trace" || TR.closed) return;
     if(TR.pts.length >= 3 && Math.hypot(x - TR.pts[0][0], y - TR.pts[0][1]) < tol){ TR.closed = true; trDraw(); trCommit(); return; }
     let p = trSnap(x, y, tol); const q = TR.pts[TR.pts.length-1]; const x0 = p[0], y0 = p[1];
-    if(q){ const ang = Math.atan2(y - q[1], x - q[0]) * 180 / Math.PI, a = ((ang % 90) + 90) % 90; if(a < 4 || a > 86){ if(Math.abs(x0 - q[0]) > Math.abs(y0 - q[1])) p = [x0, q[1]]; else p = [q[0], y0]; } }
+    if(q && !(p[0] !== x || p[1] !== y)){ const pq = TR.pts[TR.pts.length-2], base = pq ? Math.atan2(q[1] - pq[1], q[0] - pq[0]) : trAngle(), ang = Math.atan2(y0 - q[1], x0 - q[0]);
+      // square to the last edge (or to the building) when within 4°: works for buildings drawn at an angle too
+      const d = ((ang - base) % (Math.PI/2) + Math.PI/2) % (Math.PI/2), tolA = 4 * Math.PI/180;
+      if(d < tolA || d > Math.PI/2 - tolA){ const a2 = ang - (d < tolA ? d : d - Math.PI/2), L = Math.hypot(x0 - q[0], y0 - q[1]) * Math.cos(ang - a2); p = [q[0] + L*Math.cos(a2), q[1] + L*Math.sin(a2)]; } }
     TR.pts.push(p); trDraw(); };
   trDraw();
 }
@@ -2083,11 +2107,18 @@ function trDraw(){
   if(TR.pts.length){ g.strokeStyle = "#0b4f9c"; g.fillStyle = "rgba(11,79,156,.15)"; g.lineWidth = 3*k; g.beginPath(); TR.pts.forEach((p,i)=>i ? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1])); if(TR.closed){ g.closePath(); g.fill(); } g.stroke();
     g.fillStyle = "#0b4f9c"; TR.pts.forEach(p=>{ g.beginPath(); g.arc(p[0], p[1], 5*k, 0, 7); g.fill(); });
     if(TR.ftPerPx){ g.font = `${13*k}px sans-serif`; g.fillStyle = "#c0392b"; const n = TR.pts.length; for(let i=0;i<(TR.closed ? n : n-1);i++){ const a = TR.pts[i], b = TR.pts[(i+1)%n]; const L = Math.hypot(b[0]-a[0], b[1]-a[1]) * TR.ftPerPx; if(L < 4) continue; g.fillText(L.toFixed(1) + "'", (a[0]+b[0])/2 + 6*k, (a[1]+b[1])/2 - 6*k); } } }
-  const info = $("trInfo"); if(info) info.textContent = (TR.scaleTxt ? (/^dims /.test(TR.scaleTxt) ? `Scale from ${TR.dim ? TR.dim.n : ""} dimensions on the drawing (${TR.sheet} sheet). ` : `Scale ${TR.scaleTxt}${TR.scales.includes(TR.scaleTxt) ? " (read from the drawing)" : ""} on a ${TR.sheet} sheet. `) : "") + (TR.dimNote ? TR.dimNote + " " : TR.scaleTxt && !TR.dim ? "If this is a reduced print, set the scale by a known dimension instead. " : "") + (TR.seg ? "Corners snap to the drawing's own lines. " : "") + (TR.mode === "scale" ? (TR.scalePts.length < 2 ? "Click both ends of a known dimension." : "Type the real length and press Apply.") + (TR.closed && TR.auto && TR.auto.cands.length ? " The roof edge was found (blue); it will be measured once the scale is set." : "") : TR.mode === "auto" ? `Roof edge found automatically (blue) and applied to this roof. Check it against the drawing.${TR.auto.cands.length > 1 ? " Click a dashed outline to use it instead (click again to step through nested ones)." : ""} If it's off, or you only need one roof area of the building, use Draw boxes or Click corners.` : TR.mode === "box" ? (TR.auto && !TR.auto.cands.length && !TR.rects.length ? "Couldn't find a clean roof edge on this drawing, so trace it by hand. " : "") + (TR.rects.length ? `${TR.rects.length} box${TR.rects.length>1?"es":""} drawn and applied to this roof. Drag another box over any wing that sticks out; boxes that overlap or touch join into one outline.` : "Drag a box over the roof, corner to corner. For an L, U or T roof, drag one box per wing; they join into one outline.") : TR.closed ? "Outline closed and applied to this roof. Undo point to reopen it." : `Click the roof corners (${TR.pts.length} so far). Click the first corner again to close.`);
+  const info = $("trInfo"); if(info) info.textContent = (TR.scaleTxt ? (/^dims /.test(TR.scaleTxt) ? `Scale from ${TR.dim ? TR.dim.n : ""} dimensions on the drawing (${TR.sheet} sheet). ` : `Scale ${TR.scaleTxt}${TR.scales.includes(TR.scaleTxt) ? " (read from the drawing)" : ""} on a ${TR.sheet} sheet. `) : "") + (TR.dimNote ? TR.dimNote + " " : TR.scaleTxt && !TR.dim ? "If this is a reduced print, set the scale by a known dimension instead. " : "") + (TR.seg ? "Corners snap to the drawing's own lines. " : "") + (TR.closed && TR.ftPerPx && Math.abs(TR.angle||0) > 0.5 ? `Building sits at ${Math.abs(TR.angle).toFixed(0)}° on the sheet; length and width are measured along its walls. ` : "") + (TR.z <= 1 ? "Scroll or pinch on the drawing to zoom; drag to move around (Space-drag in Draw boxes). " : "") + (TR.mode === "scale" ? (TR.scalePts.length < 2 ? "Click both ends of a known dimension." : "Type the real length and press Apply.") + (TR.closed && TR.auto && TR.auto.cands.length ? " The roof edge was found (blue); it will be measured once the scale is set." : "") : TR.mode === "auto" ? `Roof edge found automatically (blue) and applied to this roof. Check it against the drawing.${TR.auto.cands.length > 1 ? " Click a dashed outline to use it instead (click again to step through nested ones)." : ""} If it's off, or you only need one roof area of the building, use Draw boxes or Click corners.` : TR.mode === "box" ? (TR.auto && !TR.auto.cands.length && !TR.rects.length ? "Couldn't find a clean roof edge on this drawing, so trace it by hand. " : "") + (TR.rects.length ? `${TR.rects.length} box${TR.rects.length>1?"es":""} drawn and applied to this roof. Drag another box over any wing that sticks out; boxes that overlap or touch join into one outline.` : "Drag a box over the roof, corner to corner. For an L, U or T roof, drag one box per wing; they join into one outline.") : TR.closed ? "Outline closed and applied to this roof. Undo point to reopen it." : `Click the roof corners (${TR.pts.length} so far). Click the first corner again to close.`);
 }
+/* the building's main direction: edge directions folded to 0-90° (weighted by length) */
+function trAngle(pts){ pts = pts || TR.pts; let c = 0, s = 0; const n = pts.length;
+  for(let i=0; i<n; i++){ const a = pts[i], b = pts[(i+1)%n], L = Math.hypot(b[0]-a[0], b[1]-a[1]), t = Math.atan2(b[1]-a[1], b[0]-a[0]); c += L*Math.cos(4*t); s += L*Math.sin(4*t); }
+  return n >= 2 && (c || s) ? Math.atan2(s, c)/4 : 0; }
 function trCommit(){
   if(!TR.ftPerPx || TR.pts.length < 3) return;
-  let P = TR.pts.map(([x,y])=>[x*TR.ftPerPx, y*TR.ftPerPx]);
+  // a building drawn at an angle: measure length and width along its own walls, not the sheet's
+  const th = trAngle(), useT = Math.abs(th) > 0.5*Math.PI/180 ? th : 0, ct = Math.cos(-useT), st = Math.sin(-useT);
+  TR.angle = useT * 180/Math.PI;
+  let P = TR.pts.map(([x,y])=>[(x*ct - y*st)*TR.ftPerPx, (x*st + y*ct)*TR.ftPerPx]);
   const mx = Math.min(...P.map(p=>p[0])), my = Math.min(...P.map(p=>p[1])); P = P.map(([x,y])=>[x-mx, y-my]);
   let X = Math.max(...P.map(p=>p[0])), Y = Math.max(...P.map(p=>p[1]));
   if(Y > X){ P = P.map(([x,y])=>[y, x]); [X, Y] = [Y, X]; }       // the calculator wants length >= width
