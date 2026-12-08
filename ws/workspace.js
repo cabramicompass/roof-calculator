@@ -89,6 +89,7 @@
     const V = [
       ["roof", "Find roof", [$("calcGeo")]],
       ["plan", "Sheet layout", [$("calcTrace"), $("calcPlan")]],
+      ["take", "Takeoff", [$("calcTake")]],
       ["zones", "Assembly", [$("calcZones"), $("calcDraw"), $("calcAsm"), $("calcPat")]],
       ["appr", "Approval & warranty", [$("calcTop"), $("calcWar")]],
       ["sum", "Summary Sheet Generator", [$("roofList"), document.querySelector(".sumh"), $("sumWrap"), document.querySelector(".rbottom")]],
