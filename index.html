@@ -193,7 +193,11 @@ table.ztab tr.tot td{font-weight:700}
 .zleg span{display:block;background:var(--z);color:var(--zt,#14202e);border-radius:3px;padding:4px 7px;font-weight:600}
 .zsvg{width:100%;height:auto;max-height:320px;display:block}
 .zlay.mt{grid-template-columns:minmax(0,1fr)}.zlay.mt .zleg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.zlay.mt .zleg b{flex-basis:100%}.zlay.mt .zsvg{max-height:420px}
-table.xtab.mt{min-width:640px;table-layout:auto}table.xtab.mt td.rk{width:26px;text-align:center}details.mtfail{margin-top:8px}details.mtfail summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}
+table.xtab.mt{min-width:640px;table-layout:auto}
+.tobar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.tolab{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 2px 0 6px}.tolab:first-child{margin-left:0}
+.tochip{border:1.5px solid var(--c);color:var(--c);background:var(--panel,#fff);border-radius:14px;padding:3px 10px;font-weight:600;font-size:12.5px;cursor:pointer}.tochip.on{background:var(--c);color:#fff}
+.towrap{border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px;overflow:auto}.tosvg{display:block;margin:0 auto;cursor:crosshair}.tosvg .toe,.tosvg .tol,.tosvg .tom{cursor:pointer}
+.tosum{display:grid;gap:8px;margin-top:8px}.tosw{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}.tosz{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;padding:4px 0}.tosz input{width:48px}table.xtab.mt td.rk{width:26px;text-align:center}details.mtfail{margin-top:8px}details.mtfail summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}
 .ctop{display:grid;gap:8px}
 .toph{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
 label.appr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:10px 12px;cursor:pointer;font-size:14px}
@@ -290,6 +294,7 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
     <div id="calcGeo" class="cplan"></div>
     <div id="calcTrace" class="cplan"></div>
     <div id="calcPlan" class="cplan"></div>
+    <div id="calcTake" class="cplan"></div>
     <div id="calcTop" class="ctop"></div>
     <div id="calcWar" class="cwar"></div>
   </div>
@@ -365,7 +370,8 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="ws/workspace.css?v=1794847346">
 <script src="ws/workspace.js?v=1794847346"></script>
-<script src="metal.js?v=1"></script>
+<script src="metal.js?v=2"></script>
+<script src="takeoff.js?v=1"></script>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/leaflet-geoman.css">
 <script src="vendor/leaflet-geoman.min.js"></script>
@@ -2870,12 +2876,12 @@ function calcSchedule(all){
   calcTimer = setTimeout(()=>{ const a = calcAllPending; calcAllPending = false; a ? calcRunAll() : calcRunActive(true); }, 220);
 }
 function calcRunActive(push){
-  calcSnapshot(CALC.active); calcRenderOut(); calcSave();
+  calcSnapshot(CALC.active); calcRenderOut(); try{ toRender(); }catch(e){ console.warn(e); } calcSave();
   if(push !== false) calcPush();
 }
 function calcRunAll(){
   CALC.roofs.forEach((r,i)=>{ if(i!==CALC.active) calcSnapshot(i); });
-  calcSnapshot(CALC.active); calcRenderOut(); calcSave(); calcPush();
+  calcSnapshot(CALC.active); calcRenderOut(); try{ toRender(); }catch(e){ console.warn(e); } calcSave(); calcPush();
 }
 function calcPush(){
   state.roofs = CALC.roofs.filter(r=>r.calc).map((r,i)=>({file:"Calculator", calc:r.calc}));
@@ -2979,6 +2985,7 @@ async function calcSummaryDownload(){
   const st = $("calcSumStatus"), sa = $("calcApprStatus"); sa.className = "status"; sa.textContent = "";
   const ck = $("calcApprPg"), withAppr = !!(ck && ck.checked);
   try{ st.className="status"; st.textContent="Building…"; const metal = !!r.calc.metal; const doc = metal ? await mtPdf(r.calc) : await summaryPdf(r.calc); let note = "";
+    try{ if(await toPdfPage(doc, r.calc, r)) note = " Page 2: takeoff."; }catch(e){ console.warn(e); }
     if(withAppr && !metal){
       try{ const a = r.calc.appr; if(!a) throw new Error("No approval selected, so no approval page was added.");
         const ap = await apprPdf(a, CALC.roofs.length > 1 ? [roofTag(r.calc)] : []);
