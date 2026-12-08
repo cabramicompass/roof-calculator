@@ -12,6 +12,8 @@
   function archiveLetterTab(){
     // assembly letter request: archived (kept working, reachable from the More menu)
     const b = document.querySelector('.ptabs [data-go="2"]'); if(b) b.hidden = true;
+    // submittal: off for now (code kept; unhide this tab and the top bar button to bring it back)
+    const c = document.querySelector('.ptabs [data-go="3"]'); if(c) c.hidden = true;
   }
   function goTab(t){ const b = document.querySelector(`.ptabs [data-go="${t}"]`); if(b) b.click(); }
 
@@ -34,7 +36,7 @@
       <div class="ws-brand"><img class="ws-logo" src="img/compass_h.png" alt="Compass Sales Group"><span class="ws-sep"></span>Roofing Artifact</div>
       <span class="ws-sep"></span>
       <div class="ws-job"><b id="wsJob">New job</b><span id="wsJobSub"></span></div>
-      <div class="ws-seg" role="tablist" aria-label="Sections"><button type="button" class="on" data-ws-go="1">Calculator</button><button type="button" data-ws-go="3">Submittal</button></div>
+      <div class="ws-seg" role="tablist" aria-label="Sections"><button type="button" class="on" data-ws-go="1">Calculator</button><button type="button" data-ws-go="3" hidden>Submittal</button></div>
       <div class="ws-actions">
         <button type="button" class="ws-btn" id="wsIntake" title="Start a new job from a filled-in Job Intake PDF">Import intake</button><input type="file" id="wsIntakeF" accept="application/pdf,.pdf" hidden>
         <button type="button" class="ws-btn" id="wsSave" title="Save this job to History now (it also saves automatically)">Save</button>
@@ -158,15 +160,23 @@
       const inf = k => c ? (((c.info || []).find(p => p[0] === k) || [])[1] || "") : "";
       const infoW = inf("Wind speed"), infoL = inf("Length x width") || (v.B11 && v.B12 ? `${v.B11}' x ${v.B12}'` : ""), infoH = inf("Mean roof height") || (v.B10 ? v.B10 + " ft" : "");
       // short summaries on the closed input sections
-      const sumOf = (d, txt) => { const s = d.querySelector("[data-sum]"), need = d.querySelectorAll("label.f.need").length;
+      const sumOf = (d, txt) => { const s = d.querySelector("[data-sum]"), need = [...d.querySelectorAll("label.f.need")].filter(l=>!l.hidden).length;
         if(s) s.textContent = need ? need + " to fill in" : txt; d.dataset.done = (txt && !need) ? "1" : ""; d.dataset.need = need ? "1" : ""; };
       sumOf(S1, [v.B7, infoW.replace(/ -.*$/, ""), v.B8 ? "Exp. " + v.B8 : ""].filter(Boolean).join(" · "));
       sumOf(S2, [infoL, infoH].filter(Boolean).join(" · "));
-      sumOf(S3, [c && c.system || v.G6, c && c.deck || v.G7].filter(Boolean).join(" · "));
+      const mt = typeof mtIs === "function" && mtIs(v), M = c && c.metal;
+      sumOf(S3, mt ? ["Metal", v.MPAN || "", v.MDECK ? String(v.MDECK).replace(/ \(.*\)|\s*\/.*$/, "") : ""].filter(Boolean).join(" · ") : [c && c.system || v.G6, c && c.deck || v.G7].filter(Boolean).join(" · "));
+      { const lb = {plan: mt ? "Roof zones" : "Sheet layout", appr: mt ? "Approval" : "Approval & warranty"}; tabs.querySelectorAll("button").forEach(b=>{ if(lb[b.dataset.k]) b.textContent = lb[b.dataset.k]; if(b.dataset.k === "zones") b.hidden = mt; }); if(mt && current === "zones") show("appr"); }
       if(!c){ right.innerHTML = card("Results", `<div class="ws-empty">Fill in the job, roof and assembly on the left. Results show here as you type.</div>`); return; }
       const info = k => ((c.info || []).find(p => p[0] === k) || [])[1] || "";
       const appr = info("Approval");
       let html = card("Approval", appr && appr !== "—" ? `<div class="ws-big">${esc(appr.split(/\s+–\s+|\s+-\s+/)[0])}</div><div class="ws-sub">${esc(appr.split(/\s+–\s+/).slice(1).join(" – "))}</div>` : `<div class="ws-empty">No approval picked yet. Open "Approval & warranty" to pick one.</div>`);
+      if(M){ const sl = M.sel;
+        if(sl) html = card("Approval", `<div class="ws-big">${esc(sl.a.src)}</div><div class="ws-sub">${esc(sl.a.panel + " · " + sl.a.mat + " " + sl.a.ga)}</div>`);
+        if(M.zones.length) html += card("Design uplift (ASD, psf)", `<div class="ws-zones">${M.zones.map(z=>`<div class="ws-zone" style="background:${ZC[z.z]}"><div>${esc(z.n)}</div><div>-${z.P.toFixed(1)}</div></div>`).join("")}</div><div class="ws-sub" style="margin-top:8px">${esc(info("Wind speed"))}</div>`);
+        if(sl) html += card(sl.a.unit === "screw" ? "Screw spacing" : sl.a.unit === "span" ? "Max span" : "Clip spacing", sl.z.map(q=>`<div class="ws-row"><span>${esc(q.n)}</span><b>${esc(mtShort(sl.a, q.r))}${q.count ? " · " + q.count.toLocaleString("en-US") + (sl.a.unit === "screw" ? " screws" : " clips") : ""}</b></div>`).join(""));
+        html += card("Roof", `<div class="ws-row"><span>Size</span><b>${esc(String(info("Length x width")).replace(/^From satellite outline,\s*A\s*([\d.]+)'?,\s*B\s*([\d.]+)'?/i, "$1' x $2' outline"))}</b></div><div class="ws-row"><span>Area</span><b>${esc(info("Total roof area"))}</b></div><div class="ws-row"><span>Height</span><b>${esc(info("Mean roof height"))}</b></div><div class="ws-row"><span>Slope</span><b>${esc(v.SLOPE || "")}</b></div>`);
+        right.innerHTML = html; return; }
       const P = (c.press || []).slice(1, 5);
       if(P.length) html += card("Design uplift (ASD, psf)", `<div class="ws-zones">${P.map((p, i)=>`<div class="ws-zone" style="background:${ZC[i]}"><div>${esc(String(p[0]).replace(/ \(.*\)/, ""))}</div><div>${esc(p[3])}</div></div>`).join("")}</div>
         <div class="ws-sub" style="margin-top:8px">${esc(info("Wind speed"))}</div>`);
