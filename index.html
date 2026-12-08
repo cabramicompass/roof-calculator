@@ -120,6 +120,7 @@ details.alr .dr-actions button{padding:6px 10px;font-size:12.5px}
 .geosugmsg{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}.geosug button span{display:block;font-size:12px;color:var(--muted)}.geosug button:hover,.geosug button.on{background:var(--blue-soft)}
 .tr-wrap{border:1px solid var(--line);border-radius:6px;background:#fff;text-align:center}.tr-wrap canvas{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;cursor:crosshair;transform-origin:0 0;touch-action:none}
 .tr-view{position:relative;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}.tr-view.pan canvas{cursor:grab}.tr-view.panning canvas{cursor:grabbing}
+.tr-notes{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#f7fafd;text-align:left}.tr-notes table{border-collapse:collapse;margin:6px 0}.tr-notes td{padding:3px 10px 3px 0;vertical-align:middle}
 .tr-zoom{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}.tr-zoom button{min-width:30px;padding:3px 8px;background:rgba(255,255,255,.92);font-weight:700}.tr-zoom span{align-self:center;font-size:12px;color:var(--mut,#555);background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px}
 label.f.cf.ro input{background:var(--panel);color:var(--muted)}
 .let-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
@@ -1727,6 +1728,7 @@ function trScaleFind(txt){
   for(const m of t.matchAll(/1\s*"\s*=+\s*(\d+)\s*'/g)){ const n = +m[1]; if(n >= 5 && n <= 200){ const lab = `1" = ${n}'`; out[lab] = (out[lab]||0) + 1; } }
   return Object.entries(out).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
 }
+const TR_TITLE = /\b(?:OVERALL\s+|PARTIAL\s+|MAIN\s+|LOW\s+|HIGH\s+)?ROOF\s+(?:FRAMING\s+)?PLAN\b|\bPLAN\s*[-–:]\s*ROOF\b/i;
 function trFrac(v){ v = String(v).trim(); const m = v.match(/^(\d+) (\d+)\/(\d+)$/); if(m) return +m[1] + (+m[3] ? +m[2]/+m[3] : 0); if(v.includes("/")){ const [a, b] = v.split("/").map(Number); return b ? a/b : 0; } return +v || 0; }
 function trFtPerInch(lab){ if(/^dims /.test(lab)) return TR.dimFpi || 0; const m = String(lab).match(/^(\d+ \d+\/\d+|\d+\/\d+|\d+)" = 1'-0"$/); if(m){ const a = trFrac(m[1]); return a ? 1/a : 0; } const e = String(lab).match(/^1" = (\d+)'$/); return e ? +e[1] : 0; }
 function trApplyScale(lab){ const fpi = trFtPerInch(lab); if(!(fpi > 0) || !TR.ptPerPx) return false; TR.ftPerPx = TR.ptPerPx / 72 * fpi; TR.scaleTxt = lab; TR.scalePts = []; TR.mode = "box"; return true; }
@@ -1764,15 +1766,23 @@ function trSnap(x, y, R){
 }
 /* ---- vector drawings: most CAD plans keep every line as a real path in the PDF ---- */
 /* all straight line pieces on the page, in canvas pixels (curves are skipped: arcs, drains, text) */
-async function trVec(pg, vp){
+async function trVec(pg, vp, ocName){
   const ops = await pg.getOperatorList(), O = window.pdfjsLib.OPS, F = ops.fnArray, A = ops.argsArray;
+  let lw = 1; const lwStack = [], mc = [], wid = [], lay = [], layNames = [], layIx = {};
+  const layerOf = () => { for(let i=mc.length-1; i>=0; i--) if(mc[i] != null) return mc[i]; return -1; };
   const mul = (a, b) => [a[0]*b[0] + a[2]*b[1], a[1]*b[0] + a[3]*b[1], a[0]*b[2] + a[2]*b[3], a[1]*b[2] + a[3]*b[3], a[0]*b[4] + a[2]*b[5] + a[4], a[1]*b[4] + a[3]*b[5] + a[5]];
   let ctm = vp.transform.slice(); const stack = [], seg = [], MAX = 1500000;
   let pend = [];
   const P = (x, y) => [ctm[0]*x + ctm[2]*y + ctm[4], ctm[1]*x + ctm[3]*y + ctm[5]];
   for(let i=0; i<F.length && seg.length < MAX; i++){
     const fn = F[i], a = A[i];
-    if(fn === O.save) stack.push(ctm); else if(fn === O.restore){ if(stack.length) ctm = stack.pop(); }
+    if(fn === O.save){ stack.push(ctm); lwStack.push(lw); } else if(fn === O.restore){ if(stack.length) ctm = stack.pop(); if(lwStack.length) lw = lwStack.pop(); }
+    else if(fn === O.setLineWidth) lw = +a[0] || 0;
+    else if(fn === O.setGState){ (a && a[0] || []).forEach(e=>{ if(e && e[0] === "LW") lw = +e[1] || 0; }); }
+    else if(fn === O.beginMarkedContentProps){ let k = null; const pr = a && a[1];
+      if(a && a[0] === "OC" && pr){ const id = pr.id || (pr.ids && pr.ids[0]); const nm = (ocName && ocName(id)) || ""; if(nm){ if(!(nm in layIx)){ layIx[nm] = layNames.length; layNames.push(nm); } k = layIx[nm]; } }
+      mc.push(k); }
+    else if(fn === O.beginMarkedContent) mc.push(null); else if(fn === O.endMarkedContent) mc.pop();
     else if(fn === O.transform) ctm = mul(ctm, a);
     else if(fn === O.paintFormXObjectBegin){ stack.push(ctm); if(a && a[0]) ctm = mul(ctm, a[0]); }
     else if(fn === O.paintFormXObjectEnd){ if(stack.length) ctm = stack.pop(); }
@@ -1784,9 +1794,11 @@ async function trVec(pg, vp){
         else if(o === O.rectangle){ const x = sa[k], y = sa[k+1], w = sa[k+2], h = sa[k+3], c = [P(x,y), P(x+w,y), P(x+w,y+h), P(x,y+h)]; for(let j=0;j<4;j++){ const p = c[j], q = c[(j+1)%4]; pend.push(p[0], p[1], q[0], q[1]); } cur = c[0]; start = c[0]; k += 4; }
         else if(o === O.closePath){ if(cur && start) pend.push(cur[0], cur[1], start[0], start[1]); cur = start; } } }
     else if(fn === O.endPath){ pend = []; }   // clipping paths are not drawn
-    else if(fn >= O.stroke && fn <= O.closeEOFillStroke){ for(let j=0;j<pend.length;j+=4){ if(Math.hypot(pend[j+2]-pend[j], pend[j+3]-pend[j+1]) >= 1.5) seg.push(pend[j], pend[j+1], pend[j+2], pend[j+3]); } pend = []; }
+    else if(fn >= O.stroke && fn <= O.closeEOFillStroke){ const w = Math.max(lw, 0.25) * Math.sqrt(Math.abs(ctm[0]*ctm[3] - ctm[1]*ctm[2])), L = layerOf(), fill = fn !== O.stroke && fn !== O.closeStroke;
+      for(let j=0;j<pend.length;j+=4){ if(Math.hypot(pend[j+2]-pend[j], pend[j+3]-pend[j+1]) >= 1.5){ seg.push(pend[j], pend[j+1], pend[j+2], pend[j+3]); wid.push(fill ? 0 : w); lay.push(L); } } pend = []; }
   }
-  return seg.length >= 400 ? new Float32Array(seg) : null;   // too few lines: a scanned sheet
+  if(seg.length < 400) return null;   // too few lines: a scanned sheet
+  return {S: new Float32Array(seg), W: new Float32Array(wid), L: new Int16Array(lay), names: layNames};
 }
 /* grid of segment numbers for fast lookups near a point */
 function trSegIndex(S){ const C = 40, G = new Map();
@@ -1812,11 +1824,11 @@ function trSnapV(x, y, R){
   return best;
 }
 /* the long lines only, drawn as ink, for the automatic outline finder (no text, hatching, symbols or tick marks) */
-function trVecMask(S, W, H, gap){
+function trVecMask(S, W, H, gap, use){
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.strokeStyle = "#000"; g.lineWidth = Math.max(1.5, Math.max(W, H)/1600); g.beginPath();
   const minL = 0.006*Math.max(W, H), live = [];
-  for(let i=0; i<S.length; i+=4) if(Math.hypot(S[i+2]-S[i], S[i+3]-S[i+1]) >= minL) live.push(i);
+  for(let i=0; i<S.length; i+=4) if((!use || use(i/4)) && Math.hypot(S[i+2]-S[i], S[i+3]-S[i+1]) >= minL) live.push(i);
   // leaders, text underlines and loose dimension lines end in the open; building edges close up. Prune open ends a few times.
   let keep = new Set(live); const C = 30, tol = Math.max(2, Math.max(W, H)/gap);
   for(let pass=0; pass<4; pass++){
@@ -1852,6 +1864,52 @@ function trDims(items, vp){
   if(bn < 3) return null; const grp = ratios.slice(bi, bi+bn);
   return {ftPerPx: grp[Math.floor(grp.length/2)], n: bn, of: ratios.length};
 }
+/* wind inputs printed on the roof plan: slope, roof height (T.O. deck / roof / steel), deck type. Suggestions only. */
+function trNotes(t){
+  t = String(t).replace(/[“”″]/g,'"').replace(/[‘’′]/g,"'"); const out = {};
+  // slope: 1/4" PER FOOT, 1/4" PER 12", 1/4":12", 4" / 1'-0"
+  const sl = {};
+  for(const m of t.matchAll(/(?<![\d\/.])(\d+\s*-?\s*\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*(?:"|IN\.?|INCH(?:ES)?)\s*(?:\/|PER|:|IN)\s*(?:FOOT|FT\.?|1\s*'\s*-?\s*0\s*"?|12\s*"|12\s*'|1\s*')/gi)){
+    const v = trFrac(m[1].replace(/\s*-\s*|\s+/, " ").trim()); if(!(v > 0 && v <= 12)) continue;
+    const lab = SLOPES.find(x=>Math.abs(slopeNum(x) - v) < 1e-6); if(lab) sl[lab] = (sl[lab]||0) + 1; }
+  const sk = Object.entries(sl).sort((a,b)=>b[1]-a[1]); if(sk.length) out.slope = {v: sk[0][0], n: sk[0][1], all: sk.map(x=>x[0])};
+  // heights: T.O. DECK / ROOF / STEEL / JOIST / BEAM / STRUCTURE (roof height), T.O. PARAPET (parapet)
+  const ft = (a, b, c, d) => +a + (b ? +b/12 : 0) + (c && +d ? +c/+d/12 : 0), hs = [], ps = [];
+  const ff = /(?:F\.?\s*F\.?|FIN(?:ISH(?:ED)?)?\.?\s*FL(?:OO)?R\.?)\s*(?:EL(?:EV)?\.?\s*)?[=:]?\s*\+?\s*100\s*'\s*-?\s*0/i.test(t) ? 100 : 0;
+  const tj = t.replace(/\s*\|\s*/g, " ");
+  for(const m of tj.matchAll(/T\.?\s*O\.?\s*(PARAPET|PAR\.|ROOF(?:\s*DECK)?|DECK|STEEL|STRUCT\w*|JOISTS?|BEAMS?|TRUSS(?:ES)?|SHEATHING|ROOF\s*SLAB|SLAB|MASONRY|CMU|WALL|PLATE)\b[^0-9]{0,16}?(?:EL(?:EV)?\.?\s*)?[=:]?\s*\+?\s*(\d{1,3})\s*'\s*-?\s*(?:(\d{1,2})(?:\s+(\d)\/(\d{1,2}))?\s*")?/gi)){
+    let v = ft(m[2], m[3], m[4], m[5]); if(ff && v >= 100) v -= 100; if(!(v >= 8 && v <= 200)) continue;
+    (/PAR/i.test(m[1]) ? ps : /WALL|PLATE|MASONRY|CMU/i.test(m[1]) ? ps : hs).push(v); }
+  const pick = A => { const c = {}; A.forEach(v=>{ const k = v.toFixed(2); c[k] = (c[k]||0) + 1; }); return Object.keys(c).map(Number).sort((a,b)=>b-a); };
+  const H = pick(hs), P = pick(ps);
+  if(H.length) out.height = {v: +H[0].toFixed(1), all: H, ff};
+  else if(P.length) out.parapetOnly = P;
+  if(P.length) out.parapet = P;
+  // deck
+  const dk = [["LWC over Steel", /\bLWIC\b|LIGHT\s*-?\s*WEIGHT\s+(?:INSUL(?:ATING|\.)?\s+)?CONC|INSULATING\s+CONCRETE|\bLWC\b/gi],
+    ["Steel", /(?:METAL|MTL\.?|STEEL|STL\.?|1\.5"?|1\s*1\/2"?|3"?)\s*(?:TYPE\s*[A-Z]\s*|WIDE\s*RIB\s*|ROOF\s*)?(?:METAL\s*|MTL\.?\s*|STEEL\s*)?DECK(?:ING)?\b/gi],
+    ["Structural Concrete", /(?:CONCRETE|CONC\.?|PRECAST|POST\s*-?\s*TENSIONED|P\.?T\.?)\s*(?:ROOF\s*)?(?:DECK|SLAB)\b|DOUBLE\s*TEES?|HOLLOW\s*CORE/gi],
+    ["Wood", /PLYWOOD|\bOSB\b|WOOD\s*(?:ROOF\s*)?DECK|T\s*&\s*G\s*(?:WOOD|DECK)|ROOF\s*SHEATHING/gi],
+    ["Gypsum", /GYPSUM\s*(?:ROOF\s*)?DECK|POURED\s*GYPSUM/gi], ["Tectum", /TECTUM|CEMENTITIOUS\s*WOOD\s*FIBER/gi]];
+  const dc = dk.map(([k, re])=>[k, (t.match(re)||[]).length]).filter(x=>x[1] > 0).sort((a,b)=>b[1]-a[1]);
+  if(dc.length){ let v = dc[0][0]; if(v === "LWC over Steel" && !dc.some(x=>x[0] === "Steel") && dc.some(x=>x[0] === "Structural Concrete")) v = "LWC over Structural Concrete"; out.deck = {v, all: dc.map(x=>x[0])}; }
+  return Object.keys(out).length ? out : null;
+}
+function trNotesHtml(){
+  const N = TR.notes; if(!N) return ""; const r = CALC.roofs[CALC.active]; if(!r) return ""; const metal = typeof mtIs === "function" && mtIs(r.v);
+  const fmtFt = v => { const f = Math.floor(v + 1e-6), i = Math.round((v - f)*12); return i ? `${f}'-${i}"` : `${f}'-0"`; };
+  const rows = [];
+  if(N.height) rows.push(["B10", "Roof height", N.height.v + " ft", String(N.height.v), `T.O. deck / roof / structure${N.height.all.length > 1 ? ": " + N.height.all.map(fmtFt).join(", ") + " (highest used; a lower roof area may need the lower one)" : " " + fmtFt(N.height.all[0])}${N.height.ff ? ", less the 100'-0\" floor datum" : ""}`]);
+  if(N.slope) rows.push(["SLOPE", "Roof slope", N.slope.v, N.slope.v, `from the slope notes${N.slope.all.length > 1 ? " (also " + N.slope.all.slice(1).join(", ") + ")" : ""}`]);
+  if(N.deck){ const v = metal ? (/Wood/.test(N.deck.v) ? MT_DECK[0] : /Steel/.test(N.deck.v) ? MT_DECK[1] : "") : N.deck.v; if(v) rows.push([metal ? "MDECK" : "G7", "Deck", v, v, `from the notes${N.deck.all.length > 1 ? " (also mentions " + N.deck.all.slice(1).join(", ") + ")" : ""}`]); }
+  const par = N.parapet && N.parapet.length ? `<p class="hint" style="margin:4px 0 0">Parapet / wall tops on the sheet: ${N.parapet.map(fmtFt).join(", ")}. Set "3 ft parapet?" yourself (only if one runs around the whole roof).</p>` : "";
+  if(!rows.length && !par) return "";
+  const same = (a, v) => String(r.v[a]||"") === v;
+  return `<div class="tr-notes"><b>Found on the sheet</b> <span class="hint">(suggestions: check them against the plans)</span>
+    ${rows.length ? `<table>${rows.map(([a, lab, show, val, why], i)=>`<tr><td>${lab}</td><td><b>${esc(show)}</b></td><td class="hint">${esc(why)}</td><td>${same(a, val) ? `<span class="hint">in use</span>` : `<button type="button" class="trNoteUse" data-a="${a}" data-v="${esc(val)}">Use</button>`}</td></tr>`).join("")}</table>
+    ${rows.filter(([a,,,val])=>!same(a, val)).length > 1 ? `<button type="button" id="trNoteAll">Use all</button>` : ""}` : ""}${par}</div>`;
+}
+function trNoteApply(list){ const r = CALC.roofs[CALC.active]; if(!r) return; list.forEach(([a, v])=>{ r.v[a] = v; if(a === "B10") delete r.v.B10est; }); calcRenderForm(); calcSchedule(true); trRender(); }
 async function trPdfjs(){
   if(window.pdfjsLib) return window.pdfjsLib;
   await new Promise((res, rej)=>{ const s = document.createElement("script"); s.src = "vendor/pdf.min.js"; s.onload = res; s.onerror = ()=>rej(new Error("Couldn't load the PDF reader")); document.head.appendChild(s); });
@@ -1865,22 +1923,28 @@ async function trLoad(file, page){
     if(/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)){
       const lib = await trPdfjs(); const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
       TR.pages = doc.numPages;
-      if(!page){ page = 1; if(doc.numPages > 1) for(let i=1; i<=doc.numPages; i++){ try{ const t = (await (await doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(" "); if(/\bROOF\s+PLAN\b/i.test(t) && trScaleFind(t).length){ page = i; break; } }catch(e){} } }
+      if(!page){ page = 1; if(doc.numPages > 1) for(let i=1; i<=doc.numPages; i++){ try{ const t = (await (await doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(" "); if(TR_TITLE.test(t) && trScaleFind(t).length){ page = i; break; } }catch(e){} } }
       TR.page = Math.min(Math.max(1, page||1), doc.numPages);
       const pg = await doc.getPage(TR.page), vp0 = pg.getViewport({scale:1}), sc = Math.min(4, 2600 / Math.max(vp0.width, vp0.height)), vp = pg.getViewport({scale:sc});
       cv.width = vp.width; cv.height = vp.height; await pg.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
       TR.ptPerPx = 1 / sc; TR.sheet = `${(vp0.width/72).toFixed(0)}" x ${(vp0.height/72).toFixed(0)}"`;
       TR.seg = null; TR.segIx = null; TR.dim = null;
-      try{ st.textContent = "Reading the drawing's lines…"; TR.seg = await trVec(pg, vp); if(TR.seg) TR.segIx = trSegIndex(TR.seg); }catch(e){ console.warn(e); TR.seg = null; }
-      try{ const tc = await pg.getTextContent(); try{ TR.dim = trDims(tc.items, vp); }catch(e){ console.warn(e); } TR.scales = trScaleFind(tc.items.map(i=>i.str).join(" "));
+      TR.segW = null; TR.segL = null; TR.layers = [];
+      try{ st.textContent = "Reading the drawing's lines…"; let oc = null; try{ const cfg = await doc.getOptionalContentConfig(); oc = id => { try{ const g = cfg.getGroup(id); return g && g.name; }catch(e){ return ""; } }; }catch(e){}
+        const v = await trVec(pg, vp, oc); if(v){ TR.seg = v.S; TR.segW = v.W; TR.segL = v.L; TR.layers = v.names; TR.segIx = trSegIndex(TR.seg); } }catch(e){ console.warn(e); TR.seg = null; }
+      TR.titles = []; TR.notes = null;
+      try{ const tc = await pg.getTextContent(); try{ TR.dim = trDims(tc.items, vp); }catch(e){ console.warn(e); }
+        // where the ROOF PLAN titles sit (canvas pixels), to pick the right drawing on a sheet with several
+        TR.titles = tc.items.filter(i=>i.str && TR_TITLE.test(i.str) && !/NOTES?|LEGEND|KEY\s*PLAN/i.test(i.str)).map(i=>{ const h = Math.hypot(i.transform[2], i.transform[3]) || 8; return {p: vp.convertToViewportPoint(i.transform[4], i.transform[5]), h}; }).sort((a,b)=>b.h - a.h);
+        try{ TR.notes = trNotes(tc.items.map(i=>i.str).join(" | ")); }catch(e){ console.warn(e); } TR.scales = trScaleFind(tc.items.map(i=>i.str).join(" "));
         // several scales on one sheet (details at 1 1/2", plan at 1/8"): use the one printed nearest the ROOF PLAN title
-        if(TR.scales.length > 1){ const it = tc.items.filter(i=>i.str && i.str.trim()); let labs = it.filter(i=>/^\s*ROOF\s+PLAN\s*$/i.test(i.str)); if(!labs.length) labs = it.filter(i=>/\bROOF\s+PLAN\b/i.test(i.str));
+        if(TR.scales.length > 1){ const it = tc.items.filter(i=>i.str && i.str.trim()); let labs = it.filter(i=>TR_TITLE.test(i.str) && !/NOTES?|LEGEND|KEY/i.test(i.str)); if(!labs.length) labs = it.filter(i=>TR_TITLE.test(i.str));
           { let best = null, bd = 1e9;
             it.forEach((i,k)=>{ const t = i.str + " " + ((it[k+1]||{}).str||"") + " " + ((it[k+2]||{}).str||""); const f = trScaleFind(t); if(!f.length || !TR.scales.includes(f[0])) return; labs.forEach(lab=>{ const d = Math.hypot(i.transform[4]-lab.transform[4], i.transform[5]-lab.transform[5]); if(d < bd){ bd = d; best = f[0]; } }); });
             if(best) TR.scales = [best].concat(TR.scales.filter(x=>x !== best)); } } }catch(e){ TR.scales = []; }
     } else {
       const url = URL.createObjectURL(file), im = new Image(); await new Promise((res, rej)=>{ im.onload = res; im.onerror = ()=>rej(new Error("Couldn't read that image")); im.src = url; });
-      const sc = Math.min(1, 2600 / Math.max(im.width, im.height)); cv.width = im.width*sc; cv.height = im.height*sc; cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); TR.pages = 1; TR.page = 1; TR.ptPerPx = 0; TR.scales = []; TR.sheet = ""; TR.seg = null; TR.segIx = null; TR.dim = null;
+      const sc = Math.min(1, 2600 / Math.max(im.width, im.height)); cv.width = im.width*sc; cv.height = im.height*sc; cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); TR.pages = 1; TR.page = 1; TR.ptPerPx = 0; TR.scales = []; TR.sheet = ""; TR.seg = null; TR.segIx = null; TR.dim = null; TR.segW = null; TR.segL = null; TR.layers = []; TR.titles = []; TR.notes = null;
     }
     TR.img = cv; TR.file = file; TR.w = cv.width; TR.h = cv.height; TR.z = 1; TR.tx = TR.ty = 0; TR.angle = 0; TR.pts = []; TR.closed = false; TR.scalePts = []; TR.ftPerPx = 0; TR.scaleTxt = ""; TR.mode = "scale";
     { const id = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, D = new Uint8Array(cv.width*cv.height); for(let i=0, j=0; j<D.length; i+=4, j++) D[j] = (id[i]*0.3 + id[i+1]*0.59 + id[i+2]*0.11) < 150 ? 1 : 0; TR.dark = D;
@@ -1894,9 +1958,7 @@ async function trLoad(file, page){
       else { const off = TR.ftPerPx / TR.dim.ftPerPx - 1; if(Math.abs(off) > 0.03 && TR.dim.n >= 4){ TR.dimNote = `The printed scale ${TR.scaleTxt} doesn't match ${TR.dim.n} dimensions on the drawing (${off > 0 ? "+" : ""}${(off*100).toFixed(0)}%). Using the dimensions.`; TR.ftPerPx = TR.dim.ftPerPx; TR.scaleTxt = lab; }
         else TR.dimNote = `Scale checked against ${TR.dim.n} dimensions on the drawing.`; } }
     if(TR.seg){ st.textContent = "Finding the roof outline…"; await new Promise(r=>setTimeout(r, 20));
-      try{ TR.autoMask = trVecMask(TR.seg, TR.w, TR.h, 400); TR.auto = trAutoFind(TR.autoMask, TR.w, TR.h, true); TR.autoPick = 0;
-        // a stricter pass drops more loose lines (canopies, leaders); offer its outlines too
-        try{ const t = trAutoFind(trVecMask(TR.seg, TR.w, TR.h, 1500), TR.w, TR.h, true); t.cands.forEach(c=>{ if(TR.auto.cands.length < 5 && !TR.auto.cands.some(d=>Math.abs(d.area/c.area - 1) < 0.03)) TR.auto.cands.push(c); }); }catch(e){}
+      try{ TR.auto = trAutoVec(); TR.autoPick = 0;
         // a printed scale that makes the roof tiny or huge belongs to a detail on the same sheet: try the sheet's other scales
         const c = TR.auto.cands[0];
         if(c && TR.ftPerPx && !/^dims /.test(TR.scaleTxt)){ const xs = c.poly.map(p=>p[0]), ys = c.poly.map(p=>p[1]), L = Math.max(Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys));
@@ -1907,6 +1969,42 @@ async function trLoad(file, page){
         trAutoUse(0); }catch(e){ console.warn(e); } }
     st.textContent = ""; trRender();
   }catch(e){ st.textContent = e.message || String(e); }
+}
+/* outline candidates from the drawing's own lines, best first:
+   1. the CAD roof layer, when the PDF kept its layers (A-ROOF and the like)
+   2. the heavy lines only (roof edges and walls are drawn heavier than hatching, leaders and notes)
+   3. all long lines, loose ends pruned; 4. the same, pruned harder */
+function trAutoVec(){
+  const S = TR.seg, Wd = TR.segW, Ly = TR.segL, n = S.length/4, out = {cands:[]}, src = [];
+  const add = (r, tag) => { (r.cands||[]).forEach(c=>{ c.src = tag; if(out.cands.length < 6 && !out.cands.some(d=>Math.abs(d.area/c.area - 1) < 0.03)) out.cands.push(c); }); };
+  // 1. layers
+  if(TR.layers && TR.layers.length){ const keep = TR.layers.map(nm=>/ROOF|RF[-_ ]|PARAPET|COPING|ROOF[-_ ]?EDGE|EAVE|WALL|A[-_]?WALL/i.test(nm) && !/PATT|HATCH|TEXT|TXT|NOTE|IDEN|DIM|ANNO|SYMB|TAG|SLOPE|DRAIN|EQUIP|EQPM|MECH|GRID|TTLB|TITLE|VIEWPORT|DEFPOINT/i.test(nm));
+    if(keep.some(Boolean)){ let cnt = 0; for(let i=0;i<n;i++) if(Ly[i] >= 0 && keep[Ly[i]]) cnt++;
+      if(cnt >= 3){ try{ add(trAutoFind(trVecMask(S, TR.w, TR.h, 300, i=>Ly[i] >= 0 && keep[Ly[i]]), TR.w, TR.h, true), "layer"); src.push("layer"); }catch(e){} } } }
+  // 2. heavy lines: the heaviest strokes carrying at least 15% of the long line length
+  if(Wd){ const minL = 0.006*Math.max(TR.w, TR.h), byW = []; let tot = 0;
+    for(let i=0;i<n;i++){ const L = Math.hypot(S[4*i+2]-S[4*i], S[4*i+3]-S[4*i+1]); if(L >= minL && Wd[i] > 0){ byW.push([Wd[i], L]); tot += L; } }
+    byW.sort((a,b)=>b[0]-a[0]); let acc = 0, thr = 0; for(const [w, L] of byW){ acc += L; if(acc >= 0.15*tot){ thr = w; break; } }
+    const lo = byW.length ? byW[byW.length-1][0] : 0;
+    if(thr > lo*1.3){ try{ add(trAutoFind(trVecMask(S, TR.w, TR.h, 400, i=>Wd[i] >= thr*0.97), TR.w, TR.h, true), "heavy"); src.push("heavy"); }catch(e){} } }
+  // 3, 4. all lines
+  const loose = trAutoFind(trVecMask(S, TR.w, TR.h, 400), TR.w, TR.h, true);
+  try{ add(trAutoFind(trVecMask(S, TR.w, TR.h, 1500), TR.w, TR.h, true), "strict"); }catch(e){}
+  // the layer / heavy pass wins only if it found a real piece of the building (not just a note box)
+  const big = loose.cands.length ? loose.cands[0].area : 0;
+  out.cands = out.cands.filter(c=>c.src === "strict" || !big || c.area >= 0.35*big);
+  const strict = out.cands.filter(c=>c.src === "strict"); out.cands = out.cands.filter(c=>c.src !== "strict"); add(loose, "loose"); strict.forEach(c=>{ if(out.cands.length < 6 && !out.cands.some(d=>Math.abs(d.area/c.area - 1) < 0.03)) out.cands.push(c); });
+  // the heavy lines lead only when they trim the full outline a little (a canopy, a note leader), never when they find something else
+  const L0 = loose.cands[0];
+  if(L0){ const cen = c => { let x = 0, y = 0; c.poly.forEach(p=>{ x += p[0]; y += p[1]; }); return [x/c.poly.length, y/c.poly.length]; };
+    const agree = c => c.area >= 0.85*L0.area && c.area <= 1.02*L0.area && inPoly(...cen(c), L0.poly) && inPoly(...cen(L0), c.poly);
+    const hv = out.cands.filter(c=>c.src === "heavy" && !agree(c)); if(hv.length){ out.cands = out.cands.filter(c=>!hv.includes(c)); hv.forEach(c=>out.cands.push(c)); } }
+  // on a sheet with several drawings, the outline beside the biggest ROOF PLAN title first
+  if(TR.titles && TR.titles.length && out.cands.length > 1){ const t = TR.titles[0].p, D = Math.max(TR.w, TR.h);
+    const dist = c => { const xs = c.poly.map(p=>p[0]), ys = c.poly.map(p=>p[1]); const dx = Math.max(Math.min(...xs) - t[0], 0, t[0] - Math.max(...xs)), dy = Math.max(Math.min(...ys) - t[1], 0, t[1] - Math.max(...ys)); return Math.hypot(dx, dy); };
+    const d0 = dist(out.cands[0]); if(d0 > 0.08*D){ const k = out.cands.findIndex(c=>dist(c) < 0.05*D && c.area >= 0.25*out.cands[0].area); if(k > 0){ const [c] = out.cands.splice(k, 1); out.cands.unshift(c); } } }
+  out.from = out.cands[0] ? out.cands[0].src : "";
+  return out;
 }
 // Automatic roof outline finder. D = Uint8Array dark mask (1 = ink), W x H.
 function trAutoFind(D, W, H, anyAngle){
@@ -2036,7 +2134,7 @@ function trHtml(){
       ${has ? `<button type="button" id="trScale" class="${TR.mode==="scale"?"primary":""}">${TR.ptPerPx ? "Or set scale by a known dimension" : "1 · Set scale"}</button><span id="trScaleIn" ${TR.scalePts.length===2 && !TR.ftPerPx ? "" : "hidden"}>that is <input type="text" id="trFt" style="width:70px" inputmode="decimal"> ft <button type="button" id="trFtGo">Apply</button></span>
       <button type="button" id="trBox" class="${TR.mode==="box"?"primary":""}" ${TR.ftPerPx ? "" : "disabled"}>Draw boxes</button><button type="button" id="trTrace" class="${TR.mode==="trace"?"primary":""}" ${TR.ftPerPx ? "" : "disabled"}>Click corners</button><label class="alr-chk"><input type="checkbox" id="trSnapCk"${TR.snap?" checked":""}> Snap to drawn corners</label><button type="button" id="trUndo">Undo</button><button type="button" id="trClear">Clear outline</button>
       ` : ""}<span id="trSt" class="status"></span></div>
-    ${has ? `<div class="tr-wrap"><div class="tr-view" id="trView"><canvas id="trCv" width="${TR.w}" height="${TR.h}"></canvas><div class="tr-zoom"><span id="trZl"></span><button type="button" id="trZin" title="Zoom in">+</button><button type="button" id="trZout" title="Zoom out">−</button><button type="button" id="trZfit" title="Show the whole sheet">Fit</button></div></div></div><p class="hint" id="trInfo"></p>` : ""}
+    ${has ? `<div class="tr-wrap"><div class="tr-view" id="trView"><canvas id="trCv" width="${TR.w}" height="${TR.h}"></canvas><div class="tr-zoom"><span id="trZl"></span><button type="button" id="trZin" title="Zoom in">+</button><button type="button" id="trZout" title="Zoom out">−</button><button type="button" id="trZfit" title="Show the whole sheet">Fit</button></div></div></div><p class="hint" id="trInfo"></p>${trNotesHtml()}` : ""}
   </div></div>`;
 }
 function trRender(){
@@ -2050,6 +2148,8 @@ function trRender(){
   dr.ondragover = e=>{ e.preventDefault(); dr.classList.add("over"); }; dr.ondragleave = ()=>dr.classList.remove("over");
   dr.ondrop = e=>{ e.preventDefault(); dr.classList.remove("over"); const f = e.dataTransfer.files[0]; if(f) trLoad(f, 0); };
   if(!TR.img) return;
+  box.querySelectorAll(".trNoteUse").forEach(b=>b.onclick = ()=>trNoteApply([[b.dataset.a, b.dataset.v]]));
+  if($("trNoteAll")) $("trNoteAll").onclick = ()=>trNoteApply([...box.querySelectorAll(".trNoteUse")].map(b=>[b.dataset.a, b.dataset.v]));
   if($("trPage")) $("trPage").onchange = e=>trLoad(TR.file, parseInt(e.target.value,10)||1);
   $("trScale").onclick = ()=>{ TR.mode = "scale"; TR.scalePts = []; TR.ftPerPx = 0; TR.scaleTxt = ""; trRender(); };
   if($("trScaleSel")) $("trScaleSel").onchange = e=>{ if(trApplyScale(e.target.value)){ if(TR.closed) trCommit(); trRender(); } };
@@ -2107,7 +2207,7 @@ function trDraw(){
   if(TR.pts.length){ g.strokeStyle = "#0b4f9c"; g.fillStyle = "rgba(11,79,156,.15)"; g.lineWidth = 3*k; g.beginPath(); TR.pts.forEach((p,i)=>i ? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1])); if(TR.closed){ g.closePath(); g.fill(); } g.stroke();
     g.fillStyle = "#0b4f9c"; TR.pts.forEach(p=>{ g.beginPath(); g.arc(p[0], p[1], 5*k, 0, 7); g.fill(); });
     if(TR.ftPerPx){ g.font = `${13*k}px sans-serif`; g.fillStyle = "#c0392b"; const n = TR.pts.length; for(let i=0;i<(TR.closed ? n : n-1);i++){ const a = TR.pts[i], b = TR.pts[(i+1)%n]; const L = Math.hypot(b[0]-a[0], b[1]-a[1]) * TR.ftPerPx; if(L < 4) continue; g.fillText(L.toFixed(1) + "'", (a[0]+b[0])/2 + 6*k, (a[1]+b[1])/2 - 6*k); } } }
-  const info = $("trInfo"); if(info) info.textContent = (TR.scaleTxt ? (/^dims /.test(TR.scaleTxt) ? `Scale from ${TR.dim ? TR.dim.n : ""} dimensions on the drawing (${TR.sheet} sheet). ` : `Scale ${TR.scaleTxt}${TR.scales.includes(TR.scaleTxt) ? " (read from the drawing)" : ""} on a ${TR.sheet} sheet. `) : "") + (TR.dimNote ? TR.dimNote + " " : TR.scaleTxt && !TR.dim ? "If this is a reduced print, set the scale by a known dimension instead. " : "") + (TR.seg ? "Corners snap to the drawing's own lines. " : "") + (TR.closed && TR.ftPerPx && Math.abs(TR.angle||0) > 0.5 ? `Building sits at ${Math.abs(TR.angle).toFixed(0)}° on the sheet; length and width are measured along its walls. ` : "") + (TR.z <= 1 ? "Scroll or pinch on the drawing to zoom; drag to move around (Space-drag in Draw boxes). " : "") + (TR.mode === "scale" ? (TR.scalePts.length < 2 ? "Click both ends of a known dimension." : "Type the real length and press Apply.") + (TR.closed && TR.auto && TR.auto.cands.length ? " The roof edge was found (blue); it will be measured once the scale is set." : "") : TR.mode === "auto" ? `Roof edge found automatically (blue) and applied to this roof. Check it against the drawing.${TR.auto.cands.length > 1 ? " Click a dashed outline to use it instead (click again to step through nested ones)." : ""} If it's off, or you only need one roof area of the building, use Draw boxes or Click corners.` : TR.mode === "box" ? (TR.auto && !TR.auto.cands.length && !TR.rects.length ? "Couldn't find a clean roof edge on this drawing, so trace it by hand. " : "") + (TR.rects.length ? `${TR.rects.length} box${TR.rects.length>1?"es":""} drawn and applied to this roof. Drag another box over any wing that sticks out; boxes that overlap or touch join into one outline.` : "Drag a box over the roof, corner to corner. For an L, U or T roof, drag one box per wing; they join into one outline.") : TR.closed ? "Outline closed and applied to this roof. Undo point to reopen it." : `Click the roof corners (${TR.pts.length} so far). Click the first corner again to close.`);
+  const info = $("trInfo"); if(info) info.textContent = (TR.scaleTxt ? (/^dims /.test(TR.scaleTxt) ? `Scale from ${TR.dim ? TR.dim.n : ""} dimensions on the drawing (${TR.sheet} sheet). ` : `Scale ${TR.scaleTxt}${TR.scales.includes(TR.scaleTxt) ? " (read from the drawing)" : ""} on a ${TR.sheet} sheet. `) : "") + (TR.dimNote ? TR.dimNote + " " : TR.scaleTxt && !TR.dim ? "If this is a reduced print, set the scale by a known dimension instead. " : "") + (TR.seg ? "Corners snap to the drawing's own lines. " : "") + (TR.closed && TR.ftPerPx && Math.abs(TR.angle||0) > 0.5 ? `Building sits at ${Math.abs(TR.angle).toFixed(0)}° on the sheet; length and width are measured along its walls. ` : "") + (TR.z <= 1 ? "Scroll or pinch on the drawing to zoom; drag to move around (Space-drag in Draw boxes). " : "") + (TR.mode === "scale" ? (TR.scalePts.length < 2 ? "Click both ends of a known dimension." : "Type the real length and press Apply.") + (TR.closed && TR.auto && TR.auto.cands.length ? " The roof edge was found (blue); it will be measured once the scale is set." : "") : TR.mode === "auto" ? `Roof edge found automatically (blue)${TR.auto && TR.auto.cands[TR.autoPick] && TR.auto.cands[TR.autoPick].src === "layer" ? " from the drawing's roof layer" : TR.auto && TR.auto.cands[TR.autoPick] && TR.auto.cands[TR.autoPick].src === "heavy" ? " from the heavy (roof edge) lines" : ""} and applied to this roof. Check it against the drawing.${TR.auto.cands.length > 1 ? " Click a dashed outline to use it instead (click again to step through nested ones)." : ""} If it's off, or you only need one roof area of the building, use Draw boxes or Click corners.` : TR.mode === "box" ? (TR.auto && !TR.auto.cands.length && !TR.rects.length ? "Couldn't find a clean roof edge on this drawing, so trace it by hand. " : "") + (TR.rects.length ? `${TR.rects.length} box${TR.rects.length>1?"es":""} drawn and applied to this roof. Drag another box over any wing that sticks out; boxes that overlap or touch join into one outline.` : "Drag a box over the roof, corner to corner. For an L, U or T roof, drag one box per wing; they join into one outline.") : TR.closed ? "Outline closed and applied to this roof. Undo point to reopen it." : `Click the roof corners (${TR.pts.length} so far). Click the first corner again to close.`);
 }
 /* the building's main direction: edge directions folded to 0-90° (weighted by length) */
 function trAngle(pts){ pts = pts || TR.pts; let c = 0, s = 0; const n = pts.length;
