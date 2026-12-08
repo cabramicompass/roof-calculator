@@ -136,9 +136,7 @@ function mtRun(r, calc, job){
   res.sort((x,y)=>(y.pass - x.pass) || (fld(y) - fld(x)) || (sk(y.z[y.z.length-1]) - sk(x.z[x.z.length-1])));
   const pass = res.filter(x=>x.pass), fail = res.filter(x=>!x.pass);
   const sel = pass.find(x=>x.a.key === v.MPICK) || pass[0] || null;
-  const pw = parseFloat(v.MPW) > 0 ? parseFloat(v.MPW) : 16;
-  if(sel) sel.z.forEach(q=>{ q.count = q.r && q.r.s > 0 && sel.a.unit !== "span" && q.area ? Math.ceil(q.area*144/(pw*q.r.s)) : null; });
-  return {hz, interp, steep:Z.steep, qh:Z.qh, zones:Z.zones, pool:pool.length, pass, fail, sel, pw, maxP: Z.zones.length ? Math.max(...Z.zones.map(z=>z.P)) : 0};
+  return {hz, interp, steep:Z.steep, qh:Z.qh, zones:Z.zones, pool:pool.length, pass, fail, sel, maxP: Z.zones.length ? Math.max(...Z.zones.map(z=>z.P)) : 0};
 }
 /* metal roof results in place of the single-ply approvals */
 function mtRender(r){
@@ -151,7 +149,7 @@ function mtRender(r){
     : `<b>${m.steep ? "Enter the GCp for each zone (Zone 1, 2 and 3) to get clip spacing." : "Finish the inputs to get clip spacing."}</b><span>${m.steep ? "Over 7 degrees, ASCE 7-22 Fig. 30.3-2B to 2I set GCp by roof type (gable or hip) and angle. Use the 10 sf value." : ""}</span>`;
   const windBar = `<div class="wbar"><span><b>${E(calcVal("Wind Calc","B10"))} mph</b> ultimate</span><span>Exposure ${E(calcVal(IN_S,"B8"))}</span><span>h ${E(calcVal(IN_S,"B10"))} ft</span>${m.zones.map(z=>`<span>${E(z.n)}: <b>${z.P.toFixed(1)} psf</b></span>`).join("")}</div>`;
   const fx = n => Math.round(n).toLocaleString("en-US");
-  const zrow = s => s ? `<div class="xwrap"><table class="xtab mt"><thead><tr class="h"><th>Zone</th><th>ASD psf</th><th>Max ${unit === "screws" ? "screw" : "clip"} spacing</th><th>Also required</th><th>Area sf</th><th>Est. ${unit}</th></tr></thead><tbody>${s.z.map(q=>`<tr><td class="b">${E(q.n)}</td><td>${q.P.toFixed(1)}</td><td class="b">${E(mtFmt(s.a, q.r))}${q.r && q.r.interp ? " (interpolated)" : ""}</td><td>${E(q.r && q.r.x || "")}</td><td>${q.area != null ? fx(q.area) : ""}</td><td>${q.count != null ? fx(q.count) : q.r && q.r.s === 0 ? "Continuous" : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const zrow = s => s ? `<div class="xwrap"><table class="xtab mt"><thead><tr class="h"><th>Zone</th><th>ASD psf</th><th>Max ${unit === "screws" ? "screw" : "clip"} spacing</th><th>Also required</th><th>Area sf</th></tr></thead><tbody>${s.z.map(q=>`<tr><td class="b">${E(q.n)}</td><td>${q.P.toFixed(1)}</td><td class="b">${E(mtFmt(s.a, q.r))}${q.r && q.r.interp ? " (interpolated)" : ""}</td><td>${E(q.r && q.r.x || "")}</td><td>${q.area != null ? fx(q.area) : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
   const list = (L, ok) => L.map(x=>`<tr class="${m.sel && x.a.key === m.sel.a.key ? "on" : ""}" ${ok ? `data-k="${E(x.a.key)}"` : ""}><td class="rk">${ok ? `<input type="radio" name="mtPick" ${m.sel && x.a.key === m.sel.a.key ? "checked" : ""} aria-label="Use ${E(x.a.panel)}">` : ""}</td><td class="b">${E(x.a.panel)} · ${E(x.a.mat)} ${E(x.a.ga)}</td><td>${E(x.a.src)}</td><td>${E(x.a.w)}</td>${x.z.map(q=>`<td>${E(mtShort(x.a, q.r))}</td>`).join("")}<td>${x.slopeBad ? "Slope below " + x.ms + ":12 min" : ok ? "Meets every zone" : "Does not meet"}</td></tr>`).join("");
   const head = `<thead><tr class="h"><th></th><th>Panel</th><th>Approval</th><th>Width</th>${m.zones.map(z=>`<th>${E(z.n)}</th>`).join("")}<th>Result</th></tr></thead>`;
   $("calcTop").innerHTML = windBar + (m.zones.length ? (m.pass.length ? `<div class="xwrap"><table class="xtab mt">${head}<tbody>${list(m.pass, true)}</tbody></table></div><p class="hint">Widest spacing first. Click a row to use that approval.</p>`
@@ -161,7 +159,7 @@ function mtRender(r){
   const s = m.sel;
   $("calcWar").innerHTML = s ? `<div class="xpan"><div class="xh">${E(s.a.panel)} · ${E(s.a.mat)} ${E(s.a.ga)} · ${E(s.a.src)}</div><div class="xb">${zrow(s)}
     <table class="kv"><tr><td>Panel width</td><td>${E(s.a.w)}${s.a.slope ? " · min slope " + E(s.a.slope) : ""}</td></tr><tr><td>Attachment</td><td>${E(s.a.att)}</td></tr><tr><td>Deck</td><td>${E(s.a.deckSpec)}</td></tr><tr><td>Underlayment</td><td>${E(s.a.ul)}</td></tr>${s.a.note ? `<tr><td>Note</td><td>${E(s.a.note)}</td></tr>` : ""}<tr><td>Approval date</td><td>${E(/Approved/.test(s.a.exp||"") ? s.a.exp : "NOA expires " + (s.a.exp||""))}</td></tr></table>
-    <p class="hint">Clip counts: zone area ÷ (panel width ${E(m.pw)} in × spacing). Estimate only, no waste, edges or ends. Deck nailing 8d ring shank at 6 in o.c. minimum unless the row says tighter.</p></div></div>` : "";
+    <p class="hint">Deck nailing 8d ring shank at 6 in o.c. minimum unless the row says tighter.</p></div></div>` : "";
   { const g = r.calc.grid; const lab = m.zones.map(z=>z.n + (s ? ": " + mtShort(s.a, s.z.find(q=>q.n === z.n).r) : "")).join(" · ");
     $("calcPlan").innerHTML = !m.steep && g ? `<div class="xpan"><div class="xh">ROOF ZONES AND CLIP SPACING</div><div class="xb"><div class="zlay mt"><div class="zleg"><b>${E(lab)}</b>${m.zones.map(z=>`<span style="--z:${["#F2F2F2","#F8CBAD","#C6E0B4","#A6A6A6"][z.z]};--zt:#14202e">${E(z.n)}${z.area != null ? " · " + fx(z.area) + " sf" : ""}</span>`).join("")}</div>${zoneSvg(g)}</div></div></div>`
       : m.steep ? `<div class="xpan"><div class="xh">ROOF ZONES</div><div class="xb"><p class="hint" style="margin:0">Over 7 degrees: zones for gable and hip roofs are not drawn. Use the table.</p></div></div>` : ""; }
@@ -196,11 +194,11 @@ async function mtPdf(c){
       .forEach(([k,v])=>{ const n = wrap(clean(v), F, 7, CW*0.82-6).length; row([k, v], [CW*0.18, CW*0.82], Math.max(12, n*8+4), F); }); }
   else row(["No PAC CLAD approval meets every zone with this panel, material and deck."], [CW], 12, F);
   y -= 6; band("CLIP SPACING BY ROOF ZONE (ASD)");
-  const unit = s && s.a.unit === "screw" ? "screws" : "clips", ws = [CW*0.14, CW*0.12, CW*0.26, CW*0.22, CW*0.12, CW*0.14];
-  row(["Zone","ASD psf","Max " + (unit === "screws" ? "screw" : "clip") + " spacing","Also required","Area sf","Est. " + unit], ws, 12, FB, hex("DDEBF7"));
+  const unit = s && s.a.unit === "screw" ? "screws" : "clips", ws = [CW*0.16, CW*0.14, CW*0.3, CW*0.26, CW*0.14];
+  row(["Zone","ASD psf","Max " + (unit === "screws" ? "screw" : "clip") + " spacing","Also required","Area sf"], ws, 12, FB, hex("DDEBF7"));
   const fx = n => Math.round(n).toLocaleString("en-US");
-  (s ? s.z : m.zones.map(z=>({...z, r:null}))).forEach(q=>row([q.n, q.P.toFixed(1), s ? mtFmt(s.a, q.r) + (q.r && q.r.interp ? " (interpolated)" : "") : "", q.r && q.r.x || "", q.area != null ? fx(q.area) : "", q.count != null ? fx(q.count) : q.r && q.r.s === 0 ? "Continuous" : ""], ws, 12, F));
-  if(s) { T("Clip counts: zone area / (panel width " + m.pw + " in x spacing). Estimate only, no waste, edges or ends.", M, y-9, F, 6.5, C.grey); y -= 14; }
+  (s ? s.z : m.zones.map(z=>({...z, r:null}))).forEach(q=>row([q.n, q.P.toFixed(1), s ? mtFmt(s.a, q.r) + (q.r && q.r.interp ? " (interpolated)" : "") : "", q.r && q.r.x || "", q.area != null ? fx(q.area) : ""], ws, 12, F));
+  y -= 4;
   const g = c.grid;
   if(g && !m.steep){ y -= 2; band("ROOF ZONES (DRAWN TO SCALE)");
     const sc = Math.min(CW/g.nc, Math.max(60, y - 150)/g.nr), w = sc*g.nc, h = sc*g.nr, x0 = M + (CW - w)/2;
@@ -213,4 +211,11 @@ async function mtPdf(c){
     "Estimating aid only. Verify against the current PAC CLAD approval, the drawings and the authority having jurisdiction. Not a substitute for the engineer of record."];
   y -= 4; notes.forEach(t=>wrap(clean(t), F, 6.5, CW).forEach(l=>{ if(y > 20){ T(l, M, y-7, F, 6.5, C.grey); y -= 8.5; } }));
   return doc;
+}
+
+/* the Carlisle / PAC CLAD switch: sets every roof of the job (new roofs follow it) */
+function mtSetSys(metal){
+  const sys = MT_SYS[metal ? 1 : 0]; CALC.job.RSYS = sys;
+  CALC.roofs.forEach(r=>{ r.v.RSYS = sys; });
+  calcRenderForm(); calcRunAll();
 }

@@ -3,7 +3,7 @@
 // copy for speed and are refreshed in the background. Satellite pictures and live address search are never saved here.
 const CACHE = "roofcalc-v3";
 const CORE = ["./", "index.html", "vendor/leaflet.js", "vendor/leaflet.css", "vendor/leaflet-geoman.min.js", "vendor/leaflet-geoman.css",
-  "vendor/xlsx.full.min.js", "vendor/pdf-lib.min.js", "ws/workspace.js", "ws/workspace.css", "metal.js", "takeoff.js", "data/calc.txt", "data/addr.txt", "data/appr_boxes.json", "data/wind.json",
+  "vendor/xlsx.full.min.js", "vendor/pdf-lib.min.js", "ws/workspace.js", "ws/workspace.css", "metal.js", "data/calc.txt", "data/addr.txt", "data/appr_boxes.json", "data/wind.json",
   "img/carlisle.png", "img/compass_h.png", "pwa/manifest.json", "pwa/compass-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

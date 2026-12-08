@@ -193,11 +193,7 @@ table.ztab tr.tot td{font-weight:700}
 .zleg span{display:block;background:var(--z);color:var(--zt,#14202e);border-radius:3px;padding:4px 7px;font-weight:600}
 .zsvg{width:100%;height:auto;max-height:320px;display:block}
 .zlay.mt{grid-template-columns:minmax(0,1fr)}.zlay.mt .zleg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.zlay.mt .zleg b{flex-basis:100%}.zlay.mt .zsvg{max-height:420px}
-table.xtab.mt{min-width:640px;table-layout:auto}
-.tobar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.tolab{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 2px 0 6px}.tolab:first-child{margin-left:0}
-.tochip{border:1.5px solid var(--c);color:var(--c);background:var(--panel,#fff);border-radius:14px;padding:3px 10px;font-weight:600;font-size:12.5px;cursor:pointer}.tochip.on{background:var(--c);color:#fff}
-.towrap{border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px;overflow:auto}.tosvg{display:block;margin:0 auto;cursor:crosshair}.tosvg .toe,.tosvg .tol,.tosvg .tom{cursor:pointer}
-.tosum{display:grid;gap:8px;margin-top:8px}.tosw{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}.tosz{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;padding:4px 0}.tosz input{width:48px}table.xtab.mt td.rk{width:26px;text-align:center}details.mtfail{margin-top:8px}details.mtfail summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}
+table.xtab.mt{min-width:640px;table-layout:auto}table.xtab.mt td.rk{width:26px;text-align:center}details.mtfail{margin-top:8px}details.mtfail summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}
 .ctop{display:grid;gap:8px}
 .toph{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
 label.appr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:10px 12px;cursor:pointer;font-size:14px}
@@ -294,7 +290,6 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
     <div id="calcGeo" class="cplan"></div>
     <div id="calcTrace" class="cplan"></div>
     <div id="calcPlan" class="cplan"></div>
-    <div id="calcTake" class="cplan"></div>
     <div id="calcTop" class="ctop"></div>
     <div id="calcWar" class="cwar"></div>
   </div>
@@ -368,10 +363,9 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
 <script charset="utf-8" src="vendor/xlsx.full.min.js"></script>
 <script charset="utf-8" src="vendor/pdf-lib.min.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="ws/workspace.css?v=1794847346">
-<script src="ws/workspace.js?v=1794847346"></script>
-<script src="metal.js?v=2"></script>
-<script src="takeoff.js?v=1"></script>
+<link rel="stylesheet" href="ws/workspace.css?v=1795000001">
+<script src="ws/workspace.js?v=1795000001"></script>
+<script src="metal.js?v=3"></script>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/leaflet-geoman.css">
 <script src="vendor/leaflet-geoman.min.js"></script>
@@ -2533,7 +2527,6 @@ const ROOF_F = [
   {a:"MPAN", label:"Panel", type:"select", noCell:true, half:true, opts:MT_PANELS},
   {a:"MMAT", label:"Material", type:"select", noCell:true, half:true, opts:["Any","Steel","Aluminum"]},
   {a:"MDECK", label:"Deck", type:"select", noCell:true, opts:MT_DECK},
-  {a:"MPW", label:"Panel width (in)", type:"num", noCell:true, half:true, ph:"16", help:"Used only for the clip count estimate."},
   {a:"MINT", label:"Interpolate spacing", type:"select", noCell:true, half:true, opts:["No","Yes (non HVHZ)"], help:"Non HVHZ, FL24423 assemblies: clip spacing between two listed spacings is allowed per FL24423, rounded down to the inch, using the stricter row's extras. HVHZ: listed values only."},
   {a:"MALL", label:"FL approvals with no NOA", type:"select", noCell:true, opts:["No","Yes"], help:"Also show the PAC CLAD Florida approvals that have no Miami-Dade NOA (FL32994, FL35396, FL5562, FL48166, FL47183). Non HVHZ only."},
   {a:"MG1", label:"Zone 1 GCp", type:"num", noCell:true, half:true, ph:"e.g. -2.0", help:"Roofs over 7 degrees only: ASCE 7-22 Fig. 30.3-2B to 2I, 10 sf value for the roof type (gable or hip) and angle."},
@@ -2640,6 +2633,7 @@ function newRoof(from){
   const v = {};
   for(const f of ROOF_F) v[f.a] = from ? from.v[f.a] : (BLANK_NEW.includes(f.a) ? "" : CALC.defaults[f.a]);
   if(from) v.B5 = "";
+  if(CALC.job && CALC.job.RSYS) v.RSYS = CALC.job.RSYS;
   return {v, pick:"", calc:null, err:""};
 }
 function calcData(){ return {job:CALC.job, roofs:CALC.roofs.map(r=>({v:r.v, pick:r.pick, spec:r.spec||null})), active:CALC.active}; }
@@ -2844,7 +2838,7 @@ function calcGray(){
   { const mt = mtIs(r), steep = slopeNum(r.SLOPE) > SLOPE_MAX + 1e-9, SP = ["G14","G6","G7","FLUTE","G8","EXINS","EXINT","PERIM","MEMB","F9","G9","G10","F11","G11","F12","G12","B14","C14","OPEN","OWALL","OPENW"];
     document.body.classList.toggle("mt-on", mt);
     const leg = document.querySelector("#calcAsmIn") && document.querySelector("#calcAsmIn").closest("fieldset"); if(leg && leg.querySelector("legend")) leg.querySelector("legend").textContent = mt ? "Metal panel (these pick the approval)" : "Assembly (these pick the approval)";
-    ["MPAN","MMAT","MDECK","MPW","MINT","MALL"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !mt; });
+    ["MPAN","MMAT","MDECK","MINT","MALL"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !mt; });
     ["MG1","MG2","MG3"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !(mt && steep); });
     if(mt){ SP.forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = true; }); const sp = $("calcSpec"); if(sp) sp.innerHTML = ""; }
     else SP.forEach(a=>{ const el = $("cf-"+a); if(el && !["EXINS","EXINT","OWALL","OPENW"].includes(a)) el.closest("label").hidden = false; }); }
@@ -2876,12 +2870,12 @@ function calcSchedule(all){
   calcTimer = setTimeout(()=>{ const a = calcAllPending; calcAllPending = false; a ? calcRunAll() : calcRunActive(true); }, 220);
 }
 function calcRunActive(push){
-  calcSnapshot(CALC.active); calcRenderOut(); try{ toRender(); }catch(e){ console.warn(e); } calcSave();
+  calcSnapshot(CALC.active); calcRenderOut(); calcSave();
   if(push !== false) calcPush();
 }
 function calcRunAll(){
   CALC.roofs.forEach((r,i)=>{ if(i!==CALC.active) calcSnapshot(i); });
-  calcSnapshot(CALC.active); calcRenderOut(); try{ toRender(); }catch(e){ console.warn(e); } calcSave(); calcPush();
+  calcSnapshot(CALC.active); calcRenderOut(); calcSave(); calcPush();
 }
 function calcPush(){
   state.roofs = CALC.roofs.filter(r=>r.calc).map((r,i)=>({file:"Calculator", calc:r.calc}));
@@ -2985,7 +2979,6 @@ async function calcSummaryDownload(){
   const st = $("calcSumStatus"), sa = $("calcApprStatus"); sa.className = "status"; sa.textContent = "";
   const ck = $("calcApprPg"), withAppr = !!(ck && ck.checked);
   try{ st.className="status"; st.textContent="Building…"; const metal = !!r.calc.metal; const doc = metal ? await mtPdf(r.calc) : await summaryPdf(r.calc); let note = "";
-    try{ if(await toPdfPage(doc, r.calc, r)) note = " Page 2: takeoff."; }catch(e){ console.warn(e); }
     if(withAppr && !metal){
       try{ const a = r.calc.appr; if(!a) throw new Error("No approval selected, so no approval page was added.");
         const ap = await apprPdf(a, CALC.roofs.length > 1 ? [roofTag(r.calc)] : []);
