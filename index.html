@@ -192,6 +192,8 @@ table.ztab tr.tot td{font-weight:700}
 .zleg{display:grid;gap:4px;font-size:12.5px}
 .zleg span{display:block;background:var(--z);color:var(--zt,#14202e);border-radius:3px;padding:4px 7px;font-weight:600}
 .zsvg{width:100%;height:auto;max-height:320px;display:block}
+.zlay.mt{grid-template-columns:minmax(0,1fr)}.zlay.mt .zleg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.zlay.mt .zleg b{flex-basis:100%}.zlay.mt .zsvg{max-height:420px}
+table.xtab.mt{min-width:640px;table-layout:auto}table.xtab.mt td.rk{width:26px;text-align:center}details.mtfail{margin-top:8px}details.mtfail summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}
 .ctop{display:grid;gap:8px}
 .toph{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
 label.appr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:10px 12px;cursor:pointer;font-size:14px}
@@ -251,7 +253,7 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
   <div class="logos"><img id="logoCar" alt="Carlisle SynTec Systems"><img id="logoCsg" alt="Compass Sales Group"></div>
   <div class="eyebrow">Compass Sales Group · Carlisle SynTec</div>
   <h1>Roofing Artifact</h1>
-  <p>Enter the job in the calculator. The tool finds the approval, picks the matching Carlisle product and safety data sheets, fills the assembly letter request, and builds one PDF with a cover, table of contents, letters and the roof project summary.</p>
+  <p>Enter the job in the calculator. The tool finds the approval and builds the roof project summary PDF.</p>
   <p class="hint">Something wrong or not working? <a href="https://github.com/cabramicompass/roof-calculator/issues/new?template=problem.md" target="_blank" rel="noopener">Report a problem</a> (free GitHub account needed) or tell Christian.</p>
 </header>
 <nav class="ptabs" role="tablist" aria-label="Sections">
@@ -363,6 +365,7 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="ws/workspace.css?v=1794847346">
 <script src="ws/workspace.js?v=1794847346"></script>
+<script src="metal.js?v=1"></script>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/leaflet-geoman.css">
 <script src="vendor/leaflet-geoman.min.js"></script>
@@ -1906,7 +1909,7 @@ function trHtml(){
       ${has && TR.ptPerPx ? `<label class="f">Drawing scale<select id="trScaleSel"><option value="">Choose…</option>${[...new Set(TR.scales.concat(TR_SCALES.map(x=>x[0])))].map(l=>`<option${l===TR.scaleTxt?" selected":""}>${l}</option>`).join("")}</select></label>` : ""}
       ${has ? `<button type="button" id="trScale" class="${TR.mode==="scale"?"primary":""}">${TR.ptPerPx ? "Or set scale by a known dimension" : "1 · Set scale"}</button><span id="trScaleIn" ${TR.scalePts.length===2 && !TR.ftPerPx ? "" : "hidden"}>that is <input type="text" id="trFt" style="width:70px" inputmode="decimal"> ft <button type="button" id="trFtGo">Apply</button></span>
       <button type="button" id="trBox" class="${TR.mode==="box"?"primary":""}" ${TR.ftPerPx ? "" : "disabled"}>Draw boxes</button><button type="button" id="trTrace" class="${TR.mode==="trace"?"primary":""}" ${TR.ftPerPx ? "" : "disabled"}>Click corners</button><label class="alr-chk"><input type="checkbox" id="trSnapCk"${TR.snap?" checked":""}> Snap to drawn corners</label><button type="button" id="trUndo">Undo</button><button type="button" id="trClear">Clear outline</button>
-      <button type="button" id="trAdd">Add drawing to the submittal</button>` : ""}<span id="trSt" class="status"></span></div>
+      ` : ""}<span id="trSt" class="status"></span></div>
     ${has ? `<div class="tr-wrap"><canvas id="trCv" width="${TR.w}" height="${TR.h}"></canvas></div><p class="hint" id="trInfo"></p>` : ""}
   </div></div>`;
 }
@@ -1929,7 +1932,7 @@ function trRender(){
   $("trBox").onclick = ()=>{ TR.mode = "box"; TR.pts = []; TR.closed = false; trRender(); };
   $("trUndo").onclick = ()=>{ if(TR.mode === "auto"){ TR.pts = []; TR.closed = false; TR.mode = "box"; trRender(); return; } if(TR.mode === "box"){ TR.rects.pop(); trBoxCommit(); } else if(TR.closed) TR.closed = false; else TR.pts.pop(); trDraw(); };
   $("trClear").onclick = ()=>{ TR.pts = []; TR.rects = []; TR.closed = false; if(TR.mode === "auto"){ TR.mode = "box"; trRender(); } else trDraw(); };
-  $("trAdd").onclick = trAddToSubmittal;
+  if($("trAdd")) $("trAdd").onclick = trAddToSubmittal;
   if($("trFtGo")) $("trFtGo").onclick = ()=>{ const ft = parseFloat($("trFt").value); const [a,b] = TR.scalePts; if(!(ft>0) || !a || !b) return; TR.ftPerPx = ft / Math.hypot(b[0]-a[0], b[1]-a[1]); TR.scalePts = []; if(TR.closed && TR.auto && TR.auto.cands.length){ TR.mode = "auto"; trRender(); trCommit(); } else { TR.mode = TR.closed ? "trace" : "box"; trRender(); if(TR.closed) trCommit(); } };
   const cv = $("trCv");
   const at = e => { const rc = cv.getBoundingClientRect(); return [(e.clientX - rc.left) * cv.width / rc.width, (e.clientY - rc.top) * cv.height / rc.height, 12 * cv.width / rc.width]; };
@@ -2492,7 +2495,7 @@ const LOC_EXTRA = [["Pensacola / Emerald Coast", 160], ["Panama City (Bay County
 const LOC_RC = {"Pensacola / Emerald Coast":[175, 185], "Panama City (Bay County)":[160, 165], "Tallahassee / Big Bend":[135, 140], "Jacksonville / First Coast":[145, 150], "Gainesville / Ocala":[140, 150], "St. Augustine / Palm Coast":[145, 155], "Daytona / Volusia County":[155, 160], "Orlando / Central Florida":[150, 160], "Melbourne / Space Coast":[170, 180], "Lakeland / Polk County":[150, 155], "Tampa (Hillsborough, Pasco)":[155, 160], "St. Petersburg / Clearwater":[160, 160], "Sarasota / Bradenton":[170, 175], "Treasure Coast (Vero, Ft. Pierce, Stuart)":[180, 190], "Fort Myers / Cape Coral":[180, 185], "Palm Beach County":[185, 190], "Naples / Collier County":[185, 195], "Florida Keys / Key West":[200, 200]};
 const LOC_ORDER = ["Pensacola","Panama City","Tallahassee","Jacksonville","Gainesville","St. Augustine","Daytona","Orlando","Melbourne","Lakeland","Tampa","St. Petersburg","Sarasota","Treasure","Fort Myers","Palm Beach","Naples","Broward","Miami","Florida Keys"];
 const RC_OPTS = ["II (most buildings)","I (low hazard, e.g. storage)","III (schools, assembly, 300+ people)","IV (hospitals, fire, police, shelters)"];
-const SLOPES = ["1/8:12","1/4:12","1/2:12","3/4:12","1:12","1-1/2:12","2:12","3:12"];
+const SLOPES = ["1/8:12","1/4:12","1/2:12","3/4:12","1:12","1-1/2:12","2:12","3:12","4:12","5:12","6:12","8:12","10:12","12:12"];
 const slopeNum = s => { const m = String(s||"1/4:12").match(/^(?:(\d+)-)?(\d+)(?:\/(\d+))?:12/); if(!m) return 0.25; return (+(m[1]||0)) + (m[3] ? +m[2]/+m[3] : +m[2]); };
 const SLOPE_MAX = 12*Math.tan(7*Math.PI/180);   // ASCE 7-22 Fig. 30.3-2A covers roofs up to 7 degrees
 const JOB_F = [
@@ -2520,6 +2523,16 @@ const ROOF_F = [
   {a:"OPEN", label:"Bay / overhead doors over 10% of a wall?", type:"select", noCell:true, opts:["No","Yes"], help:"Carlisle Sure-Weld spec 3.05 D.4.e: when the openings in any one wall add up to more than 10% of that wall's area, 4 perimeter sheets are centered over each opening, the perimeter area is at least 2.5 times the opening width deep (or an adhered section), and Carlisle should review the job before bid. Also check the Enclosure input."},
   {a:"OWALL", label:"Wall(s) with the doors", type:"select", noCell:true, opts:["Bottom (length)","Top (length)","Both length walls","Left (width)","Right (width)","Both width walls","Bottom + left","Bottom + right","All walls"], help:"As drawn on the sheet layout: length walls run along L (top and bottom), width walls along W (left and right)."},
   {a:"OPENW", label:"Widest door (ft)", type:"num", noCell:true, half:true},
+  {a:"RSYS", label:"Roof system", type:"select", noCell:true, opts:MT_SYS, help:"Single-ply: Carlisle TPO / PVC approvals. Metal: PAC CLAD panel approvals with clip spacing by roof zone. Both use the same wind speed, zones and pressures."},
+  {a:"MPAN", label:"Panel", type:"select", noCell:true, half:true, opts:MT_PANELS},
+  {a:"MMAT", label:"Material", type:"select", noCell:true, half:true, opts:["Any","Steel","Aluminum"]},
+  {a:"MDECK", label:"Deck", type:"select", noCell:true, opts:MT_DECK},
+  {a:"MPW", label:"Panel width (in)", type:"num", noCell:true, half:true, ph:"16", help:"Used only for the clip count estimate."},
+  {a:"MINT", label:"Interpolate spacing", type:"select", noCell:true, half:true, opts:["No","Yes (non HVHZ)"], help:"Non HVHZ, FL24423 assemblies: clip spacing between two listed spacings is allowed per FL24423, rounded down to the inch, using the stricter row's extras. HVHZ: listed values only."},
+  {a:"MALL", label:"FL approvals with no NOA", type:"select", noCell:true, opts:["No","Yes"], help:"Also show the PAC CLAD Florida approvals that have no Miami-Dade NOA (FL32994, FL35396, FL5562, FL48166, FL47183). Non HVHZ only."},
+  {a:"MG1", label:"Zone 1 GCp", type:"num", noCell:true, half:true, ph:"e.g. -2.0", help:"Roofs over 7 degrees only: ASCE 7-22 Fig. 30.3-2B to 2I, 10 sf value for the roof type (gable or hip) and angle."},
+  {a:"MG2", label:"Zone 2 GCp", type:"num", noCell:true, half:true, ph:"e.g. -2.5"},
+  {a:"MG3", label:"Zone 3 GCp", type:"num", noCell:true, half:true, ph:"e.g. -3.0"},
   {a:"G6", label:"System type", type:"select"},
   {a:"G7", label:"Deck type", type:"select"},
   {a:"FLUTE", label:"Flutes run along", type:"select", noCell:true, opts:["Length","Width",FLUTE_BOTH], help:"Mechanically attached sheets run perpendicular to the flutes. Used for the sheet layout. Not known: both layouts are drawn (flutes along the length, and along the width) so the right one can be used once the deck is checked. Not used for RhinoBond (attachment is through the insulation)."},
@@ -2611,7 +2624,9 @@ function calcSnapshot(i){
     (c.info||[]).forEach(p=>{ if(p[0]==="Wind speed"){ const ent = parseFloat(CALC.job.VUSER) > 0, mp = !ent && vMap() > 0; if(ent && CALC.job.B7 !== LOC_OTHER) p[1] = String(p[1]).replace(/ – /, " (entered) – "); if(mp) p[1] = String(p[1]).replace(/ – /, " (ASCE 7-22 map at the building) – "); else if(!ent && vRegion() > 0) p[1] = String(p[1]).replace(/ – /, " (highest Risk Category " + String(CALC.job.RC).split(" ")[0] + " map value for the location) – "); p[1] = String(p[1]).replace(LOC_OTHER, ent ? "entered for the site" : "the site") + ", Risk Category " + rc.split(" ")[0]; } });
     if(c.info && !c.info.some(p=>p[0]==="Roof slope")) c.info.push(["Roof slope", (r.v.SLOPE || "1/4:12") + " (entered)"]); }
   const need = calcMissing(r); if(need.length){ c = null; err = "Fill in " + need.map(x=>x[1]).join(", ") + " to see approvals."; }
-  else if(slopeNum(r.v.SLOPE) > SLOPE_MAX + 1e-9){ c = null; err = "Roof slope " + r.v.SLOPE + " is over 7 degrees. This calculator covers low slope roofs only (ASCE 7-22 Fig. 30.3-2A); steeper roofs use Fig. 30.3-2B to 2I. Send this roof to Carlisle Design Services."; }
+  else if(slopeNum(r.v.SLOPE) > SLOPE_MAX + 1e-9 && !mtIs(r.v)){ c = null; err = "Roof slope " + r.v.SLOPE + " is over 7 degrees. This calculator covers low slope roofs only (ASCE 7-22 Fig. 30.3-2A); steeper roofs use Fig. 30.3-2B to 2I. Send this roof to Carlisle Design Services."; }
+  if(c && mtIs(r.v)){ try{ c.metal = mtRun(r, c, CALC.job); c.appr = null; const sv = c.metal.sel;
+      (c.info||[]).forEach(p=>{ if(p[0]==="Approval") p[1] = sv ? sv.a.src : "None meets every zone"; }); }catch(e){ console.warn(e); c.metal = null; } }
   r.calc = c; r.err = err; r.need = need;
   return c;
 }
@@ -2820,6 +2835,13 @@ function openNote(c, v){
 }
 function calcGray(){
   const r = CALC.roofs[CALC.active].v, ret = /metal retrofit/i.test(r.G8||"");
+  { const mt = mtIs(r), steep = slopeNum(r.SLOPE) > SLOPE_MAX + 1e-9, SP = ["G14","G6","G7","FLUTE","G8","EXINS","EXINT","PERIM","MEMB","F9","G9","G10","F11","G11","F12","G12","B14","C14","OPEN","OWALL","OPENW"];
+    document.body.classList.toggle("mt-on", mt);
+    const leg = document.querySelector("#calcAsmIn") && document.querySelector("#calcAsmIn").closest("fieldset"); if(leg && leg.querySelector("legend")) leg.querySelector("legend").textContent = mt ? "Metal panel (these pick the approval)" : "Assembly (these pick the approval)";
+    ["MPAN","MMAT","MDECK","MPW","MINT","MALL"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !mt; });
+    ["MG1","MG2","MG3"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !(mt && steep); });
+    if(mt){ SP.forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = true; }); const sp = $("calcSpec"); if(sp) sp.innerHTML = ""; }
+    else SP.forEach(a=>{ const el = $("cf-"+a); if(el && !["EXINS","EXINT","OWALL","OPENW"].includes(a)) el.closest("label").hidden = false; }); }
   const off = {
     F9: !( (r.G7==="Steel"||r.G7==="LWC over Steel") && !ret ), G9: !( (r.G7==="Steel"||r.G7==="LWC over Steel") && !ret ),
     G7: ret, FLUTE: !/Steel/i.test(r.G7||"") || /RhinoBond/i.test(r.G6||"") || ret, PERIM: !/Mechanically/i.test(r.G6||""), G11: r.G6!=="Fully Adhered" || /^None/i.test(r.F11||""), F12: /^None/i.test(r.F11||""), F11: false, G12: r.G6==="Fully Adhered" && /^None/i.test(r.G11||""),
@@ -2829,9 +2851,9 @@ function calcGray(){
     ["B11","B12"].forEach(a=>{ const el = $("cf-"+a); if(el){ el.readOnly = tr; el.closest("label").classList.toggle("ro", tr); } });
     try{ trRender(); }catch(e){ console.warn(e); }
     try{ geoRender(); }catch(e){ console.warn(e); }
-    { const rec = /^Recover/i.test(r.G8||"") && !ret; [["EXINS", rec], ["EXINT", rec && !/^(None|Not known)$/.test(r.EXINS||"None")]].forEach(([a, on])=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !on; });
+    { const rec = /^Recover/i.test(r.G8||"") && !ret && !mtIs(r); [["EXINS", rec], ["EXINT", rec && !/^(None|Not known)$/.test(r.EXINS||"None")]].forEach(([a, on])=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !on; });
       [["F11", rec ? "New insulation" : "Insulation"], ["F12", rec ? "New insulation type" : "Insulation type"]].forEach(([a, t])=>{ const el = $("cf-"+a); const x = el && el.closest("label").querySelector(".ltx"); if(x){ x.textContent = t; x.title = t; } }); }
-    [["B11", irr ? "Side A (ft)" : "Length (ft)"], ["B12", irr ? "Side B (ft)" : "Width (ft)"]].forEach(([a, t])=>{ const el = $("cf-"+a); const x = el && el.closest("label").querySelector(".ltx"); if(x){ x.textContent = t; x.title = t; } }); [["SC", irr && !tr], ["SD", irr && !tr], ["SE", sh==="U shape" || sh==="T shape"], ...["OWALL","OPENW"].map(k=>[k, /^Yes/i.test(r.OPEN||"")])].forEach(([a, on])=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !on; });
+    [["B11", irr ? "Side A (ft)" : "Length (ft)"], ["B12", irr ? "Side B (ft)" : "Width (ft)"]].forEach(([a, t])=>{ const el = $("cf-"+a); const x = el && el.closest("label").querySelector(".ltx"); if(x){ x.textContent = t; x.title = t; } }); [["SC", irr && !tr], ["SD", irr && !tr], ["SE", sh==="U shape" || sh==="T shape"], ...["OWALL","OPENW"].map(k=>[k, /^Yes/i.test(r.OPEN||"") && !mtIs(r)])].forEach(([a, on])=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !on; });
     { let od = document.querySelector("#calcRoof .opnw"); const lab = $("cf-OPENW") && $("cf-OPENW").closest("label");
       if(!od && lab){ od = document.createElement("p"); od.className = "opnw hint"; od.style.cssText = "grid-column:1/-1;margin:0"; lab.after(od); }
       if(od){ const o = openCalc(r); od.hidden = !o; od.innerHTML = !o ? "" : !o.done ? "Enter the widest door to size the perimeter area." : `4 perimeter sheets centered over each opening; perimeter area at least <b>${+(2.5*o.w).toFixed(1)} ft</b> deep (2.5 × ${+o.w.toFixed(1)} ft).`; } }
@@ -2948,21 +2970,23 @@ function calcRenderOut(){
   { let ph = ""; try{ const pc = r.calc, pp = pc ? sheetPlan(pc, Object.assign({}, pc.planOpt, {flutes: fluteCases(pc.planOpt||{})[0].flutes || "Length"})) : null; ph = pp ? planBoardsSvg(pp, pc) : ""; }catch(e){ console.warn(e); }
     $("calcPat").innerHTML = ph ? `<b>Fastening and adhesive patterns</b>${ph}` : ""; }
   $("calcSumBtn").disabled = !r.calc;
+  if(mtIs(r.v)){ mtRender(r); const ck = $("calcApprPg"); if(ck) ck.closest("label").hidden = true; return; }
+  { const ck = $("calcApprPg"); if(ck) ck.closest("label").hidden = false; }
   try{ specRender(); }catch(e){ console.warn(e); }
 }
 async function calcSummaryDownload(){
   const r = CALC.roofs[CALC.active]; if(!r.calc) return;
   const st = $("calcSumStatus"), sa = $("calcApprStatus"); sa.className = "status"; sa.textContent = "";
   const ck = $("calcApprPg"), withAppr = !!(ck && ck.checked);
-  try{ st.className="status"; st.textContent="Building…"; const doc = await summaryPdf(r.calc); let note = "";
-    if(withAppr){
+  try{ st.className="status"; st.textContent="Building…"; const metal = !!r.calc.metal; const doc = metal ? await mtPdf(r.calc) : await summaryPdf(r.calc); let note = "";
+    if(withAppr && !metal){
       try{ const a = r.calc.appr; if(!a) throw new Error("No approval selected, so no approval page was added.");
         const ap = await apprPdf(a, CALC.roofs.length > 1 ? [roofTag(r.calc)] : []);
         (await doc.copyPages(ap, ap.getPageIndices())).forEach(pg=>doc.addPage(pg)); note = " Last page: " + apprTitle(a) + ".";
       }catch(e){ console.error(e); sa.className="status err"; sa.textContent = "Approval page not added: " + (e.message||String(e)); }
     }
     const bytes = await doc.save();
-    const name = clean((r.calc.project||"Project") + " Roof Project Summary.pdf");
+    const name = clean((r.calc.project||"Project") + (r.calc.metal ? " Metal Roof Summary.pdf" : " Roof Project Summary.pdf"));
     const res = await saveFile(bytes, name, st); if(res==="saved"){ st.className="status ok"; st.textContent="Saved " + name + "." + note; } else if(res==="declined"){ st.className="status err"; st.textContent="Download cancelled."; }
   }catch(e){ console.error(e); st.className="status err"; st.textContent = e.message||String(e); }
 }
