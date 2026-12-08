@@ -364,8 +364,8 @@ table.kv td.t-ok{color:var(--ok);font-weight:700} table.kv td.t-warn{color:var(-
 <script charset="utf-8" src="vendor/pdf-lib.min.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="ws/workspace.css?v=1795000001">
-<script src="ws/workspace.js?v=1795000001"></script>
-<script src="metal.js?v=3"></script>
+<script src="ws/workspace.js?v=1795000002"></script>
+<script src="metal.js?v=4"></script>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/leaflet-geoman.css">
 <script src="vendor/leaflet-geoman.min.js"></script>
@@ -2527,6 +2527,7 @@ const ROOF_F = [
   {a:"MPAN", label:"Panel", type:"select", noCell:true, half:true, opts:MT_PANELS},
   {a:"MMAT", label:"Material", type:"select", noCell:true, half:true, opts:["Any","Steel","Aluminum"]},
   {a:"MDECK", label:"Deck", type:"select", noCell:true, opts:MT_DECK},
+  {a:"MPW", label:"Panel width (in)", type:"num", noCell:true, half:true, ph:"16", help:"Used only for the clip count estimate."},
   {a:"MINT", label:"Interpolate spacing", type:"select", noCell:true, half:true, opts:["No","Yes (non HVHZ)"], help:"Non HVHZ, FL24423 assemblies: clip spacing between two listed spacings is allowed per FL24423, rounded down to the inch, using the stricter row's extras. HVHZ: listed values only."},
   {a:"MALL", label:"FL approvals with no NOA", type:"select", noCell:true, opts:["No","Yes"], help:"Also show the PAC CLAD Florida approvals that have no Miami-Dade NOA (FL32994, FL35396, FL5562, FL48166, FL47183). Non HVHZ only."},
   {a:"MG1", label:"Zone 1 GCp", type:"num", noCell:true, half:true, ph:"e.g. -2.0", help:"Roofs over 7 degrees only: ASCE 7-22 Fig. 30.3-2B to 2I, 10 sf value for the roof type (gable or hip) and angle."},
@@ -2838,7 +2839,7 @@ function calcGray(){
   { const mt = mtIs(r), steep = slopeNum(r.SLOPE) > SLOPE_MAX + 1e-9, SP = ["G14","G6","G7","FLUTE","G8","EXINS","EXINT","PERIM","MEMB","F9","G9","G10","F11","G11","F12","G12","B14","C14","OPEN","OWALL","OPENW"];
     document.body.classList.toggle("mt-on", mt);
     const leg = document.querySelector("#calcAsmIn") && document.querySelector("#calcAsmIn").closest("fieldset"); if(leg && leg.querySelector("legend")) leg.querySelector("legend").textContent = mt ? "Metal panel (these pick the approval)" : "Assembly (these pick the approval)";
-    ["MPAN","MMAT","MDECK","MINT","MALL"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !mt; });
+    ["MPAN","MMAT","MDECK","MPW","MINT","MALL"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !mt; });
     ["MG1","MG2","MG3"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !(mt && steep); });
     if(mt){ SP.forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = true; }); const sp = $("calcSpec"); if(sp) sp.innerHTML = ""; }
     else SP.forEach(a=>{ const el = $("cf-"+a); if(el && !["EXINS","EXINT","OWALL","OPENW"].includes(a)) el.closest("label").hidden = false; }); }
