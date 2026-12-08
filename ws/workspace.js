@@ -37,6 +37,7 @@
       <span class="ws-sep"></span>
       <div class="ws-job"><b id="wsJob">New job</b><span id="wsJobSub"></span></div>
       <div class="ws-seg" role="tablist" aria-label="Sections"><button type="button" class="on" data-ws-go="1">Calculator</button><button type="button" data-ws-go="3" hidden>Submittal</button></div>
+      <div class="ws-sys" role="group" aria-label="Manufacturer"><span data-sys="0" class="on">Carlisle</span><button type="button" id="wsSys" role="switch" aria-checked="false" aria-label="Switch between Carlisle single-ply and PAC CLAD metal"><i></i></button><span data-sys="1">PAC CLAD</span></div>
       <div class="ws-actions">
         <button type="button" class="ws-btn" id="wsIntake" title="Start a new job from a filled-in Job Intake PDF">Import intake</button><input type="file" id="wsIntakeF" accept="application/pdf,.pdf" hidden>
         <button type="button" class="ws-btn" id="wsSave" title="Save this job to History now (it also saves automatically)">Save</button>
@@ -89,7 +90,6 @@
     const V = [
       ["roof", "Find roof", [$("calcGeo")]],
       ["plan", "Sheet layout", [$("calcTrace"), $("calcPlan")]],
-      ["take", "Takeoff", [$("calcTake")]],
       ["zones", "Assembly", [$("calcZones"), $("calcDraw"), $("calcAsm"), $("calcPat")]],
       ["appr", "Approval & warranty", [$("calcTop"), $("calcWar")]],
       ["sum", "Summary Sheet Generator", [$("roofList"), document.querySelector(".sumh"), $("sumWrap"), document.querySelector(".rbottom")]],
@@ -141,6 +141,8 @@
     document.addEventListener("keydown", e=>{ if(e.key === "Escape" && !hb.hidden) histShow(false); });
     $("histQ").addEventListener("input", ()=>{ if(typeof histRender === "function") histRender(); });
     document.addEventListener("hist:opened", ()=>{ histShow(false); show("plan"); });
+    $("wsSys").onclick = ()=>{ if(typeof mtSetSys === "function") mtSetSys(!mtIs((CALC.roofs[CALC.active]||{}).v)); };
+    top.querySelectorAll("[data-sys]").forEach(x=>x.onclick = ()=>{ if(typeof mtSetSys === "function") mtSetSys(x.dataset.sys === "1"); });
     $("wsSum").onclick = ()=>{ const b = $("calcSumBtn"); if(b) b.click(); show("sum"); };
     const menu = $("wsMenu"), mb = $("wsMoreBtn");
     mb.onclick = e=>{ e.stopPropagation(); menu.hidden = !menu.hidden; mb.setAttribute("aria-expanded", !menu.hidden); };
@@ -166,6 +168,8 @@
       sumOf(S1, [v.B7, infoW.replace(/ -.*$/, ""), v.B8 ? "Exp. " + v.B8 : ""].filter(Boolean).join(" · "));
       sumOf(S2, [infoL, infoH].filter(Boolean).join(" · "));
       const mt = typeof mtIs === "function" && mtIs(v), M = c && c.metal;
+      { const sw = $("wsSys"); sw.setAttribute("aria-checked", String(mt)); sw.classList.toggle("on", mt); top.querySelectorAll("[data-sys]").forEach(x=>x.classList.toggle("on", (x.dataset.sys === "1") === mt)); }
+      { const rs = $("cf-RSYS"); if(rs) rs.closest("label").hidden = true; }
       sumOf(S3, mt ? ["Metal", v.MPAN || "", v.MDECK ? String(v.MDECK).replace(/ \(.*\)|\s*\/.*$/, "") : ""].filter(Boolean).join(" · ") : [c && c.system || v.G6, c && c.deck || v.G7].filter(Boolean).join(" · "));
       { const lb = {plan: mt ? "Roof zones" : "Sheet layout", appr: mt ? "Approval" : "Approval & warranty"}; tabs.querySelectorAll("button").forEach(b=>{ if(lb[b.dataset.k]) b.textContent = lb[b.dataset.k]; if(b.dataset.k === "zones") b.hidden = mt; }); if(mt && current === "zones") show("appr"); }
       if(!c){ right.innerHTML = card("Results", `<div class="ws-empty">Fill in the job, roof and assembly on the left. Results show here as you type.</div>`); return; }
@@ -175,7 +179,7 @@
       if(M){ const sl = M.sel;
         if(sl) html = card("Approval", `<div class="ws-big">${esc(sl.a.src)}</div><div class="ws-sub">${esc(sl.a.panel + " · " + sl.a.mat + " " + sl.a.ga)}</div>`);
         if(M.zones.length) html += card("Design uplift (ASD, psf)", `<div class="ws-zones">${M.zones.map(z=>`<div class="ws-zone" style="background:${ZC[z.z]}"><div>${esc(z.n)}</div><div>-${z.P.toFixed(1)}</div></div>`).join("")}</div><div class="ws-sub" style="margin-top:8px">${esc(info("Wind speed"))}</div>`);
-        if(sl) html += card(sl.a.unit === "screw" ? "Screw spacing" : sl.a.unit === "span" ? "Max span" : "Clip spacing", sl.z.map(q=>`<div class="ws-row"><span>${esc(q.n)}</span><b>${esc(mtShort(sl.a, q.r))}${q.count ? " · " + q.count.toLocaleString("en-US") + (sl.a.unit === "screw" ? " screws" : " clips") : ""}</b></div>`).join(""));
+        if(sl) html += card(sl.a.unit === "screw" ? "Screw spacing" : sl.a.unit === "span" ? "Max span" : "Clip spacing", sl.z.map(q=>`<div class="ws-row"><span>${esc(q.n)}</span><b>${esc(mtShort(sl.a, q.r))}</b></div>`).join(""));
         html += card("Roof", `<div class="ws-row"><span>Size</span><b>${esc(String(info("Length x width")).replace(/^From satellite outline,\s*A\s*([\d.]+)'?,\s*B\s*([\d.]+)'?/i, "$1' x $2' outline"))}</b></div><div class="ws-row"><span>Area</span><b>${esc(info("Total roof area"))}</b></div><div class="ws-row"><span>Height</span><b>${esc(info("Mean roof height"))}</b></div><div class="ws-row"><span>Slope</span><b>${esc(v.SLOPE || "")}</b></div>`);
         right.innerHTML = html; return; }
       const P = (c.press || []).slice(1, 5);
