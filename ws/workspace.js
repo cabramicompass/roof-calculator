@@ -179,7 +179,7 @@
       if(M){ const sl = M.sel;
         if(sl) html = card("Approval", `<div class="ws-big">${esc(sl.a.src)}</div><div class="ws-sub">${esc(sl.a.panel + " · " + sl.a.mat + " " + sl.a.ga)}</div>`);
         if(M.zones.length) html += card("Design uplift (ASD, psf)", `<div class="ws-zones">${M.zones.map(z=>`<div class="ws-zone" style="background:${ZC[z.z]}"><div>${esc(z.n)}</div><div>-${z.P.toFixed(1)}</div></div>`).join("")}</div><div class="ws-sub" style="margin-top:8px">${esc(info("Wind speed"))}</div>`);
-        if(sl) html += card(sl.a.unit === "screw" ? "Screw spacing" : sl.a.unit === "span" ? "Max span" : "Clip spacing", sl.z.map(q=>`<div class="ws-row"><span>${esc(q.n)}</span><b>${esc(mtShort(sl.a, q.r))}</b></div>`).join(""));
+        if(sl) html += card(sl.a.unit === "screw" ? "Screw spacing" : sl.a.unit === "span" ? "Max span" : "Clip spacing", sl.z.map(q=>`<div class="ws-row"><span>${esc(q.n)}</span><b>${esc(mtShort(sl.a, q.r))}${q.count ? " · " + q.count.toLocaleString("en-US") + (sl.a.unit === "screw" ? " screws" : " clips") : ""}</b></div>`).join(""));
         html += card("Roof", `<div class="ws-row"><span>Size</span><b>${esc(String(info("Length x width")).replace(/^From satellite outline,\s*A\s*([\d.]+)'?,\s*B\s*([\d.]+)'?/i, "$1' x $2' outline"))}</b></div><div class="ws-row"><span>Area</span><b>${esc(info("Total roof area"))}</b></div><div class="ws-row"><span>Height</span><b>${esc(info("Mean roof height"))}</b></div><div class="ws-row"><span>Slope</span><b>${esc(v.SLOPE || "")}</b></div>`);
         right.innerHTML = html; return; }
       const P = (c.press || []).slice(1, 5);
