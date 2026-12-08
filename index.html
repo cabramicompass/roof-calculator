@@ -120,6 +120,8 @@ details.alr .dr-actions button{padding:6px 10px;font-size:12.5px}
 .geosugmsg{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}.geosug button span{display:block;font-size:12px;color:var(--muted)}.geosug button:hover,.geosug button.on{background:var(--blue-soft)}
 .tr-wrap{border:1px solid var(--line);border-radius:6px;background:#fff;text-align:center}.tr-wrap canvas{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;cursor:crosshair;transform-origin:0 0;touch-action:none}
 .tr-view{position:relative;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}.tr-view.pan canvas{cursor:grab}.tr-view.panning canvas{cursor:grabbing}
+.geoovh label{display:inline-flex;gap:6px;align-items:center}.geoovh .hint{margin-left:6px}.linkbtn{background:none;border:0;padding:0;color:var(--blue,#0b4f9c);text-decoration:underline;cursor:pointer;font:inherit}
+.geoparttip{background:rgba(255,255,255,.9);border:0;font-weight:700;font-size:12px;padding:2px 6px;box-shadow:none}
 .tr-notes{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#f7fafd;text-align:left}.tr-notes table{border-collapse:collapse;margin:6px 0}.tr-notes td{padding:3px 10px 3px 0;vertical-align:middle}
 .tr-zoom{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}.tr-zoom button{min-width:30px;padding:3px 8px;background:rgba(255,255,255,.92);font-weight:700}.tr-zoom span{align-self:center;font-size:12px;color:var(--mut,#555);background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px}
 label.f.cf.ro input{background:var(--panel);color:var(--muted)}
@@ -2363,7 +2365,15 @@ async function geoFind(pickLL, pickB, wide){
     let all = []; for(const k of ks) all = all.concat(await geoTile(k));
     const near = all.map(b=>({b, d:geoDist(lat, lon, b)})).filter(o=>o.d < (wide ? 2500 : 900)).sort((a,b)=>a.d - b.d).slice(0, 40);
     GEO.cands = near.map(o=>Object.assign({d:o.d}, o.b)); GEO.pick = GEO.cands.length && GEO.cands[0].d < 250 ? 0 : -1; if(pickB){ const k = near.findIndex(o=>o.b === pickB); if(k >= 0) GEO.pick = k; }
-    GEO.msg = !GEO.cands.length ? "No building of 5,000 sf or more found within about 900 ft of that point. Smaller buildings are left out of this tool." : GEO.pick < 0 ? "No building right at that point. Click the right one on the picture." : "";
+    GEO.osm = false; let osmErr = false;
+    // nothing right at the point: likely a building under 5,000 sf, so look in OpenStreetMap
+    if(GEO.pick < 0 && !pickB){ GEO.msg = "Looking for smaller buildings…"; geoRender();
+      try{ const os = (await geoOsm(lat, lon)).map(b=>({b, d:geoDist(lat, lon, b)})).filter(o=>o.d < 400)
+          .filter(o=>{ const P = geoFeet(o.b.pts, lat, lon), cx = P.reduce((s,p)=>s+p[0],0)/P.length, cy = P.reduce((s,p)=>s+p[1],0)/P.length; return !GEO.cands.some(c=>inPoly(cx, cy, geoFeet(c.pts, lat, lon))); })
+          .sort((a,b)=>a.d - b.d).slice(0, 25);
+        if(os.length){ GEO.osm = true; const add = os.map(o=>Object.assign({d:o.d}, o.b)); GEO.cands = add.concat(GEO.cands); GEO.pick = add[0].d < 150 ? 0 : -1; } }catch(e){ osmErr = true; } }
+    GEO.msg = !GEO.cands.length ? "No building found within about 900 ft of that point" + (osmErr ? " (OpenStreetMap didn't answer for smaller buildings)" : "") + ". Draw the outline on the photo instead."
+      : GEO.pick < 0 ? "No building right at that point. Click the right one on the picture, or draw it." : GEO.cands[GEO.pick].osm ? "Under 5,000 sf: this outline is from OpenStreetMap, so check it closely against the photo (Fit to photo helps)." : "";
   }catch(e){ GEO.err = true; GEO.msg = e.message || String(e); }
   GEO.busy = false; geoRender();
 }
@@ -2542,7 +2552,8 @@ function geoMap(){
   addTiles();
   GEO.layer = L.layerGroup().addTo(m);
   if(m.pm){ m.pm.setGlobalOptions({snappable:true, snapDistance:12, allowSelfIntersection:false});
-    m.on("pm:create", e=>{ let pts = e.layer.getLatLngs()[0].map(UL); m.removeLayer(e.layer); const sq = GEO.precise ? null : geoSquare(pts, 0, 4); if(sq) pts = sq; geoSetDrawn(pts, !!sq); });
+    m.on("pm:create", e=>{ if(e.shape === "Line"){ const ll = e.layer.getLatLngs().map(UL); m.removeLayer(e.layer); GEO.splitting = false; geoSplitDone(ll); return; }
+      let pts = e.layer.getLatLngs()[0].map(UL); m.removeLayer(e.layer); const sq = GEO.precise ? null : geoSquare(pts, 0, 4); if(sq) pts = sq; geoSetDrawn(pts, !!sq); });
     m.on("pm:drawstart", ()=>{ m.off("mousemove", geoSnapMove); m.on("mousemove", geoSnapMove); });   // after Geoman's own handler, so this one wins
     m.on("pm:drawend", ()=>m.off("mousemove", geoSnapMove)); }
   GEO.map = m; return m;
@@ -2655,6 +2666,63 @@ async function geoFit(pts, only){
   const out = Q.map(toLL); if(closed) out.push(out[0].slice());
   return {pts:out, moved:lines.filter(l=>l.fit).length};
 }
+/* local flat frame in feet around the outline (lon/lat <-> ft), closing point dropped */
+function geoLocalFt(pts){ const lat0 = pts[0][1], lon0 = pts[0][0], kx = 111320 * Math.cos(lat0 * Math.PI/180) * 3.28084, ky = 110574 * 3.28084;   // same as geoFeet
+  let P = pts.map(p=>[(p[0]-lon0)*kx, (p[1]-lat0)*ky]), closed = false; if(P.length > 2 && Math.hypot(P[0][0]-P[P.length-1][0], P[0][1]-P[P.length-1][1]) < 0.01){ P = P.slice(0, -1); closed = true; }
+  const back = Q => { const o = Q.map(q=>[lon0 + q[0]/kx, lat0 + q[1]/ky]); if(closed) o.push(o[0].slice()); return o; };
+  const fwd = p => [(p[0]-lon0)*kx, (p[1]-lat0)*ky];
+  return {P, back, fwd}; }
+/* grow (d > 0) or shrink the outline by d ft on every side: eaves and overhangs past the footprint */
+function geoOffset(pts, d){ const {P, back} = geoLocalFt(pts), n = P.length; if(n < 3 || !d) return pts;
+  let a2 = 0; P.forEach((p,i)=>{ const q = P[(i+1)%n]; a2 += p[0]*q[1] - q[0]*p[1]; }); const sg = a2 > 0 ? 1 : -1;
+  const L = P.map((p,i)=>{ const q = P[(i+1)%n], ux = q[0]-p[0], uy = q[1]-p[1], l = Math.hypot(ux, uy) || 1, nx = sg*uy/l, ny = -sg*ux/l; return {p:[p[0]+nx*d, p[1]+ny*d], u:[ux/l, uy/l]}; });
+  const Q = P.map((p,i)=>{ const e = L[(i-1+n)%n], f = L[i], den = e.u[0]*f.u[1] - e.u[1]*f.u[0];
+    if(Math.abs(den) < 1e-6) return f.p; const w = [f.p[0]-e.p[0], f.p[1]-e.p[1]], t = (w[0]*f.u[1] - w[1]*f.u[0]) / den; return [e.p[0] + t*e.u[0], e.p[1] + t*e.u[1]]; });
+  return back(Q); }
+/* cut an outline in two along the line a-b (lon/lat); null unless the line crosses it exactly twice */
+function geoSplitPoly(pts, a, b, used, depth){ depth = depth || 0; used = used || []; const {P, back, fwd} = geoLocalFt(pts), n = P.length, A = fwd(a), B = fwd(b); let X = [];
+  for(let i=0; i<n; i++){ const p = P[i], q = P[(i+1)%n], r = [B[0]-A[0], B[1]-A[1]], s2 = [q[0]-p[0], q[1]-p[1]], den = r[0]*s2[1] - r[1]*s2[0]; if(Math.abs(den) < 1e-9) continue;
+    const w = [p[0]-A[0], p[1]-A[1]], t = (w[0]*s2[1] - w[1]*s2[0]) / den, u = (w[0]*r[1] - w[1]*r[0]) / den; if(t >= 0 && t <= 1 && u >= 0 && u < 1) X.push({i, t, pt:[A[0]+t*r[0], A[1]+t*r[1]]}); }
+  // ignore crossings at the ends of an earlier cut (they lie on the line), keep the first chord along the line
+  X = X.filter(x=>!used.some(u=>{ const q = fwd(u); return Math.hypot(q[0]-x.pt[0], q[1]-x.pt[1]) < 0.05; }));
+  if(X.length < 2) return null; X.sort((x, y)=>x.t - y.t); X = X.slice(0, 2).sort((x, y)=>x.i - y.i); if(X[0].i === X[1].i) return null; const [x1, x2] = X;
+  const one = [x1.pt]; for(let k=x1.i+1; k<=x2.i; k++) one.push(P[k]); one.push(x2.pt);
+  const two = [x2.pt]; for(let k=x2.i+1; k<n+x1.i+1; k++) two.push(P[k % n]); two.push(x1.pt);
+  const ar = Q => { let a = 0; Q.forEach((p,i)=>{ const q = Q[(i+1)%Q.length]; a += p[0]*q[1] - q[0]*p[1]; }); return Math.abs(a/2); };
+  if(ar(one) < 100 || ar(two) < 100) return null;   // a sliver under 100 sf is a slip of the mouse
+  const cl = Q => { const o = back(Q); if(Math.hypot(o[0][0]-o[o.length-1][0], o[0][1]-o[o.length-1][1]) > 1e-12) o.push(o[0].slice()); return o; };
+  const out = [cl(one), cl(two)], nu = used.concat([back([x1.pt])[0], back([x2.pt])[0]]);
+  // the same line may cross the building again further along (a U or an L cut across both wings): cut those too
+  if(depth < 4) return out.flatMap(pc=>geoSplitPoly(pc, a, b, nu, depth+1) || [pc]);
+  return out; }
+/* a split line drawn close to square with the building is set exactly square (unless precise tracing is on) */
+function geoSquareLine(pts, a, b){ if(GEO.precise) return [a, b]; const {P, fwd} = geoLocalFt(pts), A = fwd(a), B = fwd(b), lat0 = pts[0][1], lon0 = pts[0][0], kx = 111320 * Math.cos(lat0 * Math.PI/180) * 3.28084, ky = 110574 * 3.28084;
+  const t0 = trAngle(P), la = Math.atan2(B[1]-A[1], B[0]-A[0]), k = Math.round((la - t0) / (Math.PI/2)), ax = t0 + k*Math.PI/2; if(Math.abs(la - ax) > 10*Math.PI/180) return [a, b];
+  const m = [(A[0]+B[0])/2, (A[1]+B[1])/2], h = Math.hypot(B[0]-A[0], B[1]-A[1])/2, u = [Math.cos(ax), Math.sin(ax)], toLL = q => [lon0 + q[0]/kx, lat0 + q[1]/ky];
+  return [toLL([m[0]-u[0]*h, m[1]-u[1]*h]), toLL([m[0]+u[0]*h, m[1]+u[1]*h])]; }
+/* buildings under 5,000 sf are not packed with this tool: ask OpenStreetMap (several public servers, first that answers) */
+const GEO_OSM = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+async function geoOsm(lat, lon){
+  const q = `[out:json][timeout:15];way["building"](around:250,${lat.toFixed(6)},${lon.toFixed(6)});out geom;`;
+  for(const u of GEO_OSM){ try{ const c = new AbortController(), tm = setTimeout(()=>c.abort(), 12000);
+      const r = await fetch(u, {method:"POST", body:"data=" + encodeURIComponent(q), headers:{"Content-Type":"application/x-www-form-urlencoded"}, signal:c.signal}); clearTimeout(tm);
+      if(!r.ok) continue; const j = await r.json(); if(!j || !Array.isArray(j.elements)) continue;
+      return j.elements.filter(e=>e.type === "way" && e.geometry && e.geometry.length >= 4).map(e=>{ const t = e.tags || {}, hm = parseFloat(t.height) || (parseFloat(t["building:levels"]) ? parseFloat(t["building:levels"]) * 3.3 : 0);
+        return {h: hm > 2 ? hm : -1, pts: e.geometry.map(g=>[g.lon, g.lat]), osm:true}; }).filter(b=>geoArea(b) >= 250); }catch(e){ /* next server */ } }
+  throw new Error("OpenStreetMap didn't answer");
+}
+/* first look at a footprint: fit its sides to the roof edges in the photo (overhangs show there), then square it; Undo puts it back */
+async function geoAutoFit(b){
+  if(b.autoTried || b.drawn || b.edited) return; b.autoTried = true; const orig = b.pts;
+  let pts = orig, moved = 0, sq = null;
+  try{ const r = await geoFit(orig); if(r.moved){ pts = r.pts; moved = r.moved; } }catch(e){ /* photo not readable here */ }
+  sq = geoSquare(pts, moved ? 6 : 3, moved ? 20 : 8); if(sq) pts = sq;
+  if(GEO.cands.indexOf(b) < 0 || b.edited || b.parts) return;   // the user moved on or started editing meanwhile
+  if(pts === orig) return;
+  const A0 = geoArea({pts:orig}), A1 = geoArea({pts}); if(!(A1 > A0*0.85 && A1 < A0*1.25)) return;   // a big jump means the photo misled it
+  b.orig = orig; b.pts = pts; b.auto = {moved, sq:!!sq}; if(sq) b.squared = true;
+  if(GEO.cands[GEO.pick] === b){ geoRender(); }
+}
 function geoSetDrawn(pts, squared){
   const b = {h:-1, pts, drawn:true, d:0, squared}; GEO.cands = GEO.cands.filter(c=>!c.drawn); GEO.cands.unshift(b); GEO.pick = 0; GEO.edit = true; setTimeout(geoRender, 0);   // after Geoman leaves draw mode
 }
@@ -2665,7 +2733,8 @@ function geoMapSync(slot){
   GEO.layer.clearLayers();
   GEO.cands.forEach((b,i)=>{
     const prop = GEO.prop && GEO.prop.some(x=>x.pts === b.pts), on = i === GEO.pick;
-    const pg = L.polygon(b.pts.map(LL), {color:on ? "#4fb3ff" : prop ? "#5fe08a" : "#ffd34d", weight:on ? 3 : 2, fillColor:on ? "#0b4f9c" : "#ffffff", fillOpacity:on ? 0.28 : 0.08, interactive:!(m.pm && m.pm.globalDrawModeEnabled()), snapIgnore:true});   // drawing never snaps to these outlines
+    const split = on && b.parts && b.parts.length > 1;
+    const pg = L.polygon(b.pts.map(LL), {color:on ? "#4fb3ff" : prop ? "#5fe08a" : b.osm ? "#ff9f43" : "#ffd34d", weight:on ? 3 : 2, fillColor:on ? "#0b4f9c" : "#ffffff", fillOpacity:split ? 0 : on ? 0.28 : 0.08, interactive:!(m.pm && m.pm.globalDrawModeEnabled()), snapIgnore:true});   // drawing never snaps to these outlines
     pg.on("click", ()=>{ if(m.pm && m.pm.globalDrawModeEnabled()) return; if(GEO.pick !== i){ GEO.pick = i; GEO.edit = false; geoRender(); } });
     pg.addTo(GEO.layer);
     if(on && GEO.edit && pg.pm){ pg.pm.enable({allowSelfIntersection:false, draggable:false, snappable:false}); pg.on("pm:edit pm:vertexadded pm:vertexremoved", ()=>{ b.pts = pg.getLatLngs()[0].map(UL); b.edited = true; geoInfo(); });
@@ -2674,6 +2743,9 @@ function geoMapSync(slot){
         const i = Array.isArray(e.indexPath) ? e.indexPath[e.indexPath.length-1] : -1, n = b.pts.length; if(i < 0 || n < 3) return;
         try{ const r = await geoFit(b.pts, [(i-1+n)%n, i]); if(r.moved && GEO.cands[GEO.pick] === b){ b.pts = r.pts; geoInfo(); geoRender(); } }catch(err){ /* photo not readable: keep the hand placed corner */ } }); }
   });
+  { const b = GEO.cands[GEO.pick]; if(b && b.parts && b.parts.length > 1){ const col = ["#0b4f9c", "#c0392b", "#1e8449", "#8e44ad", "#d35400", "#117a65"];
+      b.parts.forEach((pp, k)=>{ const o = geoOutline({pts:pp, h:b.h}); L.polygon(pp.map(LL), {color:"#ffffff", weight:2, fillColor:col[k % col.length], fillOpacity:0.38, interactive:false}).addTo(GEO.layer)
+        .bindTooltip(`Area ${k+1}: ${Math.round(o.area).toLocaleString()} sf`, {permanent:true, direction:"center", className:"geoparttip"}); }); } }
   if(GEO.lat !== null) L.circleMarker([GEO.lat, GEO.lon], {radius:5, color:"#fff", weight:1.5, fillColor:"#e0393b", fillOpacity:1, interactive:false}).addTo(GEO.layer);
   if(GEO.fit && !GEO.busy){ GEO.fit = false; const b = GEO.cands[GEO.pick];
     const pts = b ? b.pts : GEO.cands.slice(0, 5).flatMap(c=>c.pts).concat([[GEO.lon, GEO.lat]]);
@@ -2681,11 +2753,43 @@ function geoMapSync(slot){
 }
 function geoInfoHtml(){
   const r = CALC.roofs[CALC.active] || {v:{}}, b = GEO.cands[GEO.pick], o = b ? geoOutline(b) : null; if(!o) return "";
-  const src = (b.drawn ? "Outline drawn on the photo." : b.edited ? "Outline adjusted on the photo." : "") ? ((b.drawn ? "Outline drawn on the photo." : "Outline adjusted on the photo.") + (b.squared ? " Corners squared to 90 degrees." : "")) : b.edited ? "Outline adjusted on the photo." : "Outline is the building footprint, so overhangs are not included and a high roof and low roof show as one shape.";
-  return `<p class="geoinfo"><b>${o.X}' x ${o.Y}'</b> overall, ${Math.round(o.area).toLocaleString()} sf, ${o.rect ? "rectangle" : o.P.length + " corners"}${b.h > 0 ? `. Height estimate ${Math.round(b.h*3.28084)} ft (estimate from imagery, rough; enter the real mean roof height).` : "."} ${src}</p>
-     <p class="geobtns"><button type="button" id="geoUse" class="primary">Use this outline for ${esc(r.v.B5 || "this roof")}</button>${GEO.prop && GEO.prop.length > 1 ? `<button type="button" id="geoUseAll">Add all ${GEO.prop.length} buildings as separate roofs</button>` : ""}</p>`;
+  const src = (b.drawn ? "Outline drawn on the photo." : b.edited ? "Outline adjusted on the photo." : "") ? ((b.drawn ? "Outline drawn on the photo." : "Outline adjusted on the photo.") + (b.squared ? " Corners squared to 90 degrees." : "")) : b.edited ? "Outline adjusted on the photo." : b.auto ? "A high roof and a low roof show as one shape; use Split roof levels to separate them." : "Outline is the building footprint, so overhangs may not be included and a high roof and low roof show as one shape.";
+  const auto = b.auto && b.orig ? ` ${b.auto.moved ? `Sides fitted to the roof edges in the photo (${b.auto.moved})` : "Wobbles cleaned up"}${b.auto.sq ? " and corners squared" : ""} automatically. <button type="button" id="geoUndoFit" class="linkbtn">Undo</button>` : "";
+  const ovh = b.ovh ? ` Includes ${b.ovh > 0 ? "+" : ""}${b.ovh} ft overhang on every side.` : "";
+  const parts = b.parts && b.parts.length > 1 ? b.parts.map(pp=>geoOutline({pts:pp})) : null;
+  return `<p class="geoinfo"><b>${o.X}' x ${o.Y}'</b> overall, ${Math.round(o.area).toLocaleString()} sf, ${o.rect ? "rectangle" : o.P.length + " corners"}${b.h > 0 ? `. Height estimate ${Math.round(b.h*3.28084)} ft (estimate from imagery, rough; enter the real mean roof height).` : "."} ${b.osm ? "Outline from OpenStreetMap. " : ""}${src}${auto}${ovh}</p>
+     ${parts ? `<p class="geoinfo">Split into ${parts.length} roof areas: ${parts.map((q,k)=>`<b>Area ${k+1}</b> ${q.X}' x ${q.Y}' (${Math.round(q.area).toLocaleString()} sf)`).join(", ")}. <button type="button" id="geoSplitUndo" class="linkbtn">Undo last split</button></p>` : ""}
+     <p class="geobtns geoovh"><label>Overhang <input type="text" id="geoOvh" inputmode="decimal" placeholder="ft" style="width:56px"></label><button type="button" id="geoOvhB" title="Grow the outline on every side by this much (eaves past the walls). Negative shrinks it.">Add to outline</button><span class="hint">Footprints often stop at the walls; add the eave overhang so the zones are measured to the roof edge.</span></p>
+     <p class="geobtns">${parts ? `<button type="button" id="geoUseParts" class="primary">Use as ${parts.length} roof areas</button><button type="button" id="geoUse">Use as one roof</button>` : `<button type="button" id="geoUse" class="primary">Use this outline for ${esc(r.v.B5 || "this roof")}</button>`}${GEO.prop && GEO.prop.length > 1 ? `<button type="button" id="geoUseAll">Add all ${GEO.prop.length} buildings as separate roofs</button>` : ""}</p>`;
 }
-function geoInfo(){ const el = $("geoInfo"); if(!el) return; el.innerHTML = geoInfoHtml(); if($("geoUse")) $("geoUse").onclick = geoUse; if($("geoUseAll")) $("geoUseAll").onclick = geoUseAll; }
+function geoInfo(){ const el = $("geoInfo"); if(!el) return; el.innerHTML = geoInfoHtml(); geoInfoWire(); }
+function geoInfoWire(){
+  if($("geoUse")) $("geoUse").onclick = geoUse; if($("geoUseAll")) $("geoUseAll").onclick = geoUseAll; if($("geoUseParts")) $("geoUseParts").onclick = geoUseParts;
+  if($("geoUndoFit")) $("geoUndoFit").onclick = ()=>{ const b = GEO.cands[GEO.pick]; if(!b || !b.orig) return; b.pts = b.orig; b.orig = null; b.auto = null; b.squared = false; b.parts = null; geoRender(); };
+  if($("geoSplitUndo")) $("geoSplitUndo").onclick = ()=>{ const b = GEO.cands[GEO.pick]; if(!b) return; b.parts = (b.splits || []).pop() || null; geoRender(); };
+  if($("geoOvhB")) $("geoOvhB").onclick = ()=>{ const b = GEO.cands[GEO.pick], d = parseFloat(($("geoOvh")||{}).value); if(!b || !(Math.abs(d) > 0 && Math.abs(d) <= 15)){ GEO.msg = "Enter the overhang in feet (up to 15)."; geoRender(); return; }
+    b.pts = geoOffset(b.pts, d); if(b.parts) b.parts = b.parts.map(pp=>geoOffset(pp, d)); b.ovh = +((b.ovh||0) + d).toFixed(2); b.edited = true; b.orig = null; b.auto = null;
+    GEO.msg = `Outline grown ${d} ft on every side. Where a wall has no overhang (a parapet wall, the wall to another building), drag those corners back.`; geoRender(); };
+  if($("geoSplit")) $("geoSplit").onclick = ()=>{ const b = GEO.cands[GEO.pick]; if(!b) return; GEO.edit = false; GEO.splitting = true; GEO.map.pm.enableDraw("Line", {snappable:false, finishOn:"dblclick"}); geoRender(); };
+}
+/* a split line was drawn: cut whichever piece it crosses (twice) in two */
+function geoSplitDone(ll){ const b = GEO.cands[GEO.pick]; if(!b || ll.length < 2){ geoRender(); return; }
+  let [a, c] = [ll[0], ll[ll.length-1]]; [a, c] = geoSquareLine(b.pts, a, c);
+  const parts = b.parts && b.parts.length ? b.parts : [b.pts];
+  for(let k=0; k<parts.length; k++){ const r = geoSplitPoly(parts[k], a, c); if(r){ b.splits = (b.splits || []).concat([b.parts ? b.parts.slice() : null]);
+      const np = parts.slice(0, k).concat(r, parts.slice(k+1)); np.sort((x, y)=>geoArea({pts:y}) - geoArea({pts:x})); b.parts = np;
+      GEO.msg = `Split into ${np.length} roof areas (largest first). Draw another line to split again, or use them as separate roofs.`; geoRender(); return; } }
+  GEO.msg = "That line has to cross the outline from one edge to another (start and end outside the roof)."; geoRender(); }
+/* each split piece becomes its own roof area: Area 1 (largest) goes to this roof, the rest are added and copy its assembly */
+async function geoUseParts(){
+  const b = GEO.cands[GEO.pick]; if(!b || !b.parts || b.parts.length < 2) return geoUse();
+  const base = CALC.roofs[CALC.active], jf = await geoApplyJob(b);
+  b.parts.forEach((pp, k)=>{ let r = base; if(k > 0){ r = newRoof(base); r.v.B10 = ""; delete r.v.B10est; CALC.roofs.push(r); } if(k > 0 || !String(r.v.B5||"").trim()) { r.v.B5 = ""; }
+    geoApplyRoof(r, {pts:pp, h:b.h}, `Area ${k + 1}`); });
+  GEO.msg = `Added ${b.parts.length} roof areas from the split (Area 1 is this roof)` + (jf.length ? ". Also filled in: " + jf.join(", ") : "") + ". Each copies this roof's assembly; enter each area's own roof height.";
+  calcRenderForm(); calcSchedule(true);
+  document.dispatchEvent(new CustomEvent("geo:used", {detail:{all:true}}));
+}
 function geoHtml(){
   const r = CALC.roofs[CALC.active] || {v:{}};
   let map = "";
@@ -2693,8 +2797,9 @@ function geoHtml(){
     const drawing = GEO.map && GEO.map.pm && GEO.map.pm.globalDrawModeEnabled();
     map = `<div id="geoMapSlot" class="geomapslot"></div>
       <div class="geotools">${drawing
-        ? `<span class="geodrawhint">Click each roof corner on the photo${GEO.precise ? "; corners go exactly where you click. Zoom in for small details." : ". Sides lock square when you're within a few degrees (hold Alt to draw free)."} Click the first corner again to finish.</span><button type="button" id="geoCancel">Cancel</button>`
-        : `<button type="button" id="geoDraw">Draw my own outline</button>${GEO.cands[GEO.pick] ? `<button type="button" id="geoEdit">${GEO.edit ? "Done adjusting" : "Adjust corners"}</button><button type="button" id="geoFitB" title="Move each side onto the roof edge in the photo">Fit to photo</button><button type="button" id="geoSq" title="Clean up jogs and spikes, make corners 90 degrees">Clean up and square</button>` : ""}
+        ? GEO.splitting ? `<span class="geodrawhint">Click once outside the roof on one side of the level change, then double-click outside on the other side. ${GEO.precise ? "" : "A line close to square with the building is set square."}</span><button type="button" id="geoCancel">Cancel</button>`
+        : `<span class="geodrawhint">Click each roof corner on the photo${GEO.precise ? "; corners go exactly where you click. Zoom in for small details." : ". Sides lock square when you're within a few degrees (hold Alt to draw free)."} Click the first corner again to finish.</span><button type="button" id="geoCancel">Cancel</button>`
+        : `<button type="button" id="geoDraw">Draw my own outline</button>${GEO.cands[GEO.pick] ? `<button type="button" id="geoEdit">${GEO.edit ? "Done adjusting" : "Adjust corners"}</button><button type="button" id="geoFitB" title="Move each side onto the roof edge in the photo">Fit to photo</button><button type="button" id="geoSq" title="Clean up jogs and spikes, make corners 90 degrees">Clean up and square</button><button type="button" id="geoSplit" title="Draw a line across the roof where it changes level (high roof / low roof) to make separate roof areas">Split roof levels</button>` : ""}
            <label class="geoprec" title="On: corners stay exactly where you put them. Off: sides lock square and moved corners snap to the roof edge in the photo."><input type="checkbox" id="geoPrecise"${GEO.precise ? " checked" : ""}> Precise tracing</label>
            <span class="hint">${GEO.edit ? (GEO.precise ? "Drag the white corner dots to fix the outline; they stay exactly where you drop them." : "Drag the white corner dots to fix the outline; a moved corner snaps its sides to the roof edge in the photo (hold Alt to skip).") + " Drag a middle dot to add a corner; right click a corner to remove it." : "Building missing or outline wrong? Draw or adjust it on the photo; the scale is automatic."}</span>`}</div>
       <p class="hint">Scroll or pinch to zoom, drag to move. Click an outline to pick it.</p>`;
@@ -2704,7 +2809,7 @@ function geoHtml(){
     <div class="geobar"><div class="geoin"><input type="text" id="geoQ" autocomplete="off" role="combobox" aria-autocomplete="list" placeholder="Start typing the address, or paste coordinates from Google Earth (26.4612, -80.0731)" value="${esc(GEO.q)}"><div id="geoSug" class="geosug" role="listbox" hidden></div></div><button type="button" id="geoGo" ${GEO.busy ? "disabled" : ""}>Find</button></div>
     ${GEO.msg ? `<p class="status ${GEO.err ? "err" : ""}">${esc(GEO.msg)}</p>` : ""}
     ${map}${GEO.prop && GEO.prop.length > 1 ? `<p class="hint">This property has ${GEO.prop.length} buildings (green outlines). The largest is picked; click another to use it instead.</p>` : GEO.cands.length > 1 ? `<p class="hint">Click a different outline if the wrong building is picked.</p>` : ""}${info}
-    <p class="hint">Florida buildings of 5,000 sf and more. Outlines come from Microsoft and Overture building footprints, traced from aerial imagery; estimating only. Addresses: Florida Department of Revenue parcels, Overture Maps, Esri.</p></details>`;
+    <p class="hint">Florida buildings of 5,000 sf and more come packed with the tool (Microsoft and Overture building footprints, traced from aerial imagery); smaller ones are looked up in OpenStreetMap (© OpenStreetMap contributors, orange outlines). Estimating only. Addresses: Florida Department of Revenue parcels, Overture Maps, Esri.</p></details>`;
 }
 function geoRender(){
   const box = $("calcGeo"); if(!box) return;
@@ -2721,19 +2826,19 @@ function geoRender(){
   const slot = $("geoMapSlot"); if(slot) geoMapSync(slot);
   if($("geoPrecise")) $("geoPrecise").onchange = e=>{ GEO.precise = e.target.checked; try{ localStorage.setItem("csg-precise", GEO.precise ? "1" : "0"); }catch(err){} geoRender(); };
   if($("geoDraw")) $("geoDraw").onclick = ()=>{ GEO.edit = false; GEO.map.pm.enableDraw("Polygon", {snappable:true, snapDistance:GEO.precise ? 6 : 12, continueDrawing:false}); geoRender(); };
-  if($("geoCancel")) $("geoCancel").onclick = ()=>{ GEO.map.pm.disableDraw(); geoRender(); };
-  if($("geoEdit")) $("geoEdit").onclick = ()=>{ GEO.edit = !GEO.edit; geoRender(); };
+  if($("geoCancel")) $("geoCancel").onclick = ()=>{ GEO.splitting = false; GEO.map.pm.disableDraw(); geoRender(); };
+  if($("geoEdit")) $("geoEdit").onclick = ()=>{ GEO.edit = !GEO.edit; const b = GEO.cands[GEO.pick]; if(GEO.edit && b && b.parts){ b.parts = null; b.splits = null; GEO.msg = "Split cleared while adjusting corners; split again when done."; } geoRender(); };
   if($("geoSq")) $("geoSq").onclick = ()=>{ const b = GEO.cands[GEO.pick]; if(!b) return; const before = b.pts.length, sq = geoSquare(b.pts);
-    if(sq){ b.pts = sq; b.edited = true; b.squared = true; GEO.msg = `Cleaned up: ${Math.max(0, before - sq.length)} small jogs or spikes removed, square corners set to exactly 90 degrees. Check it against the photo.`; }
+    if(sq){ b.pts = sq; b.edited = true; b.squared = true; b.parts = null; b.orig = null; b.auto = null; GEO.msg = `Cleaned up: ${Math.max(0, before - sq.length)} small jogs or spikes removed, square corners set to exactly 90 degrees. Check it against the photo.`; }
     else GEO.msg = "Couldn't clean this one up without changing its size too much. Adjust the odd corners first, then try again.";
     geoInfo(); geoRender(); };
   if($("geoFitB")) $("geoFitB").onclick = async ()=>{ const b = GEO.cands[GEO.pick]; if(!b) return; const btn = $("geoFitB"); btn.disabled = true; btn.textContent = "Fitting...";
-    try{ const r = await geoFit(b.pts); b.pts = r.pts; if(r.moved){ b.edited = true; const sq = geoSquare(b.pts, 6); if(sq){ b.pts = sq; b.squared = true; } }
+    try{ const r = await geoFit(b.pts); b.pts = r.pts; if(r.moved){ b.edited = true; b.parts = null; b.orig = null; b.auto = null; const sq = geoSquare(b.pts, 6); if(sq){ b.pts = sq; b.squared = true; } }
       GEO.msg = r.moved ? `Fitted ${r.moved} side${r.moved > 1 ? "s" : ""} to the roof edges in the photo${b.squared ? " and squared the corners" : ""}. Check it; shadows can fool it.` : "No clear roof edges found near the outline, so it was left as is."; }
     catch(e){ GEO.msg = "Couldn't read the photo here" + (GEO.src ? " (only works with the Esri photo)" : "") + ". Adjust corners by hand."; }
     geoInfo(); geoRender(); };
-  if($("geoUse")) $("geoUse").onclick = geoUse;
-  if($("geoUseAll")) $("geoUseAll").onclick = geoUseAll;
+  geoInfoWire();
+  { const b = GEO.cands[GEO.pick]; if(b && !b.autoTried && !b.drawn && !b.edited && !GEO.busy && GEO.src === 0) geoAutoFit(b); }
 }
 
 /* ---------- built-in wind uplift calculator (runs the Excel calculator's own formulas) ---------- */
