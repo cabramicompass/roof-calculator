@@ -1536,7 +1536,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 2 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet, 10 x 6' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 2 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet, 10 x 6' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ]
  },
@@ -1654,19 +1654,52 @@
     "wide": null
    },
    {
-    "w": 10,
+    "w": 5,
     "n": 1,
     "wide": null
    },
    {
-    "w": 10,
-    "n": 1,
+    "w": 5,
+    "n": 2,
     "wide": null
    }
   ],
   "strips": [
    [
     0,
+    5,
+    1,
+    [
+     [
+      0,
+      400
+     ]
+    ]
+   ],
+   [
+    5,
+    5,
+    1,
+    [
+     [
+      0,
+      400
+     ]
+    ]
+   ],
+   [
+    10,
+    5,
+    1,
+    [
+     [
+      0,
+      400
+     ]
+    ]
+   ],
+   [
+    15,
     10,
     0,
     [
@@ -1677,18 +1710,7 @@
     ]
    ],
    [
-    10,
-    10,
-    0,
-    [
-     [
-      0,
-      400
-     ]
-    ]
-   ],
-   [
-    20,
+    25,
     10,
     0,
     [
@@ -1699,7 +1721,7 @@
     ]
    ],
    [
-    30,
+    35,
     10,
     0,
     [
@@ -1710,7 +1732,7 @@
     ]
    ],
    [
-    40,
+    45,
     10,
     0,
     [
@@ -1721,29 +1743,7 @@
     ]
    ],
    [
-    50,
-    10,
-    0,
-    [
-     [
-      0,
-      400
-     ]
-    ]
-   ],
-   [
-    60,
-    10,
-    0,
-    [
-     [
-      0,
-      400
-     ]
-    ]
-   ],
-   [
-    70,
+    55,
     8,
     0,
     [
@@ -1754,7 +1754,7 @@
     ]
    ],
    [
-    78,
+    63,
     8,
     0,
     [
@@ -1765,7 +1765,7 @@
     ]
    ],
    [
-    86,
+    71,
     8,
     0,
     [
@@ -1776,9 +1776,42 @@
     ]
    ],
    [
-    94,
+    79,
     8,
     0,
+    [
+     [
+      0,
+      400
+     ]
+    ]
+   ],
+   [
+    87,
+    5,
+    1,
+    [
+     [
+      0,
+      400
+     ]
+    ]
+   ],
+   [
+    92,
+    5,
+    1,
+    [
+     [
+      0,
+      400
+     ]
+    ]
+   ],
+   [
+    97,
+    5,
+    1,
     [
      [
       0,
@@ -1787,10 +1820,83 @@
     ]
    ]
   ],
-  "fingers": [],
+  "fingers": [
+   [
+    2.5,
+    0,
+    14,
+    3
+   ],
+   [
+    2.5,
+    386,
+    400,
+    3
+   ],
+   [
+    7.5,
+    0,
+    4,
+    3
+   ],
+   [
+    7.5,
+    396,
+    400,
+    3
+   ],
+   [
+    12.5,
+    0,
+    4,
+    3
+   ],
+   [
+    12.5,
+    396,
+    400,
+    3
+   ],
+   [
+    89.5,
+    0,
+    4,
+    3
+   ],
+   [
+    89.5,
+    396,
+    400,
+    3
+   ],
+   [
+    94.5,
+    0,
+    4,
+    3
+   ],
+   [
+    94.5,
+    396,
+    400,
+    3
+   ],
+   [
+    99.5,
+    0,
+    14,
+    3
+   ],
+   [
+    99.5,
+    386,
+    400,
+    3
+   ]
+  ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 7 x 10' sheets, 4 x 8' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 4 x 10' sheets, 4 x 8' sheets, 6 x 5' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ]
  },
@@ -1908,19 +2014,52 @@
     "wide": null
    },
    {
-    "w": 10,
+    "w": 5,
     "n": 1,
     "wide": null
    },
    {
-    "w": 10,
-    "n": 1,
+    "w": 5,
+    "n": 2,
     "wide": null
    }
   ],
   "strips": [
    [
     0,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    5,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    10,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    15,
     10,
     0,
     [
@@ -1931,18 +2070,7 @@
     ]
    ],
    [
-    10,
-    10,
-    0,
-    [
-     [
-      0,
-      200
-     ]
-    ]
-   ],
-   [
-    20,
+    25,
     10,
     0,
     [
@@ -1953,7 +2081,7 @@
     ]
    ],
    [
-    30,
+    35,
     10,
     0,
     [
@@ -1964,7 +2092,7 @@
     ]
    ],
    [
-    40,
+    45,
     10,
     0,
     [
@@ -1975,29 +2103,7 @@
     ]
    ],
    [
-    50,
-    10,
-    0,
-    [
-     [
-      0,
-      200
-     ]
-    ]
-   ],
-   [
-    60,
-    10,
-    0,
-    [
-     [
-      0,
-      200
-     ]
-    ]
-   ],
-   [
-    70,
+    55,
     8,
     0,
     [
@@ -2008,7 +2114,7 @@
     ]
    ],
    [
-    78,
+    63,
     8,
     0,
     [
@@ -2019,7 +2125,7 @@
     ]
    ],
    [
-    86,
+    71,
     8,
     0,
     [
@@ -2030,9 +2136,42 @@
     ]
    ],
    [
-    94,
+    79,
     8,
     0,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    87,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    92,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    97,
+    5,
+    1,
     [
      [
       0,
@@ -2041,10 +2180,83 @@
     ]
    ]
   ],
-  "fingers": [],
+  "fingers": [
+   [
+    2.5,
+    0,
+    15,
+    3
+   ],
+   [
+    2.5,
+    185,
+    200,
+    3
+   ],
+   [
+    7.5,
+    0,
+    5,
+    3
+   ],
+   [
+    7.5,
+    195,
+    200,
+    3
+   ],
+   [
+    12.5,
+    0,
+    5,
+    3
+   ],
+   [
+    12.5,
+    195,
+    200,
+    3
+   ],
+   [
+    89.5,
+    0,
+    5,
+    3
+   ],
+   [
+    89.5,
+    195,
+    200,
+    3
+   ],
+   [
+    94.5,
+    0,
+    5,
+    3
+   ],
+   [
+    94.5,
+    195,
+    200,
+    3
+   ],
+   [
+    99.5,
+    0,
+    15,
+    3
+   ],
+   [
+    99.5,
+    185,
+    200,
+    3
+   ]
+  ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 7 x 10' sheets, 4 x 8' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 4 x 10' sheets, 4 x 8' sheets, 6 x 5' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ]
  },
@@ -2162,19 +2374,52 @@
     "wide": null
    },
    {
-    "w": 10,
+    "w": 5,
     "n": 1,
     "wide": null
    },
    {
-    "w": 10,
-    "n": 1,
+    "w": 5,
+    "n": 2,
     "wide": null
    }
   ],
   "strips": [
    [
     0,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    5,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    10,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    15,
     10,
     0,
     [
@@ -2185,18 +2430,7 @@
     ]
    ],
    [
-    10,
-    10,
-    0,
-    [
-     [
-      0,
-      200
-     ]
-    ]
-   ],
-   [
-    20,
+    25,
     10,
     0,
     [
@@ -2207,7 +2441,7 @@
     ]
    ],
    [
-    30,
+    35,
     10,
     0,
     [
@@ -2218,7 +2452,7 @@
     ]
    ],
    [
-    40,
+    45,
     10,
     0,
     [
@@ -2229,29 +2463,7 @@
     ]
    ],
    [
-    50,
-    10,
-    0,
-    [
-     [
-      0,
-      200
-     ]
-    ]
-   ],
-   [
-    60,
-    10,
-    0,
-    [
-     [
-      0,
-      200
-     ]
-    ]
-   ],
-   [
-    70,
+    55,
     8,
     0,
     [
@@ -2262,7 +2474,7 @@
     ]
    ],
    [
-    78,
+    63,
     8,
     0,
     [
@@ -2273,7 +2485,7 @@
     ]
    ],
    [
-    86,
+    71,
     8,
     0,
     [
@@ -2284,9 +2496,42 @@
     ]
    ],
    [
-    94,
+    79,
     8,
     0,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    87,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    92,
+    5,
+    1,
+    [
+     [
+      0,
+      200
+     ]
+    ]
+   ],
+   [
+    97,
+    5,
+    1,
     [
      [
       0,
@@ -2295,10 +2540,83 @@
     ]
    ]
   ],
-  "fingers": [],
+  "fingers": [
+   [
+    2.5,
+    0,
+    15,
+    3
+   ],
+   [
+    2.5,
+    185,
+    200,
+    3
+   ],
+   [
+    7.5,
+    0,
+    5,
+    3
+   ],
+   [
+    7.5,
+    195,
+    200,
+    3
+   ],
+   [
+    12.5,
+    0,
+    5,
+    3
+   ],
+   [
+    12.5,
+    195,
+    200,
+    3
+   ],
+   [
+    89.5,
+    0,
+    5,
+    3
+   ],
+   [
+    89.5,
+    195,
+    200,
+    3
+   ],
+   [
+    94.5,
+    0,
+    5,
+    3
+   ],
+   [
+    94.5,
+    195,
+    200,
+    3
+   ],
+   [
+    99.5,
+    0,
+    15,
+    3
+   ],
+   [
+    99.5,
+    185,
+    200,
+    3
+   ]
+  ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 7 x 10' sheets, 4 x 8' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 4 x 10' sheets, 4 x 8' sheets, 6 x 5' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ]
  },
@@ -2760,7 +3078,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 2 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet, 10 x 6' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 2 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet, 10 x 6' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ]
  },
@@ -3215,7 +3533,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 7 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 7 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -3670,7 +3988,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 7 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 7 x 12' sheets, 1 x 10' sheet, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -4399,7 +4717,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 16 x 12' sheets, 1 x 8' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 16 x 12' sheets, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -5857,7 +6175,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 16 x 12' sheets, 1 x 8' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 16 x 12' sheets, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -6754,7 +7072,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 16 x 12' sheets, 1 x 8' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 16 x 12' sheets, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ],
   "boards": [
@@ -7486,7 +7804,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 16 x 12' sheets, 1 x 8' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 16 x 12' sheets, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ],
   "boards": [
@@ -8162,7 +8480,7 @@
   "fingers": [],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 25 x 10' sheets, 1 x 5' sheet.",
+   "Sheets run along the length, perpendicular to the deck flutes: 25 x 10' sheets, 1 x 5' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -8508,7 +8826,7 @@
   "fingers": [],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 18 x 10' sheets, 1 cut sheet (9.0').",
+   "Sheets run along the length, perpendicular to the deck flutes: 18 x 10' sheets, 1 cut sheet (9.0').",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -8806,7 +9124,7 @@
   "fingers": [],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 15 x 10' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 15 x 10' sheets.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -10205,7 +10523,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run across the width: 25 x 12' sheets.",
+   "Sheets run across the width, perpendicular to the deck flutes: 25 x 12' sheets.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -11430,7 +11748,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run across the width: 29 x 12' sheets, 2 cut sheets (6.5', 6.5').",
+   "Sheets run across the width, perpendicular to the deck flutes: 29 x 12' sheets, 2 cut sheets (6.5', 6.5').",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -12292,7 +12610,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 18 x 12' sheets, 2 x 8' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 18 x 12' sheets, 2 x 8' sheets.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -12645,19 +12963,19 @@
   "fingers": [],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run across the width: 20 x 10' sheets.",
+   "Sheets run across the width, perpendicular to the deck flutes: 20 x 10' sheets.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ],
   "both": [
    [
     1,
     20,
-    "Sheets run across the width: 20 x 10' sheets."
+    "Sheets run across the width, perpendicular to the deck flutes: 20 x 10' sheets."
    ],
    [
     0,
     11,
-    "Sheets run along the length: 7 x 10' sheets, 4 x 8' sheets."
+    "Sheets run along the length, perpendicular to the deck flutes: 7 x 10' sheets, 4 x 8' sheets."
    ]
   ]
  },
@@ -13021,7 +13339,7 @@
   "fingers": [],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run across the width: 17 x 10' sheets, 4 x 8' sheets.",
+   "Sheets run across the width, perpendicular to the deck flutes: 17 x 10' sheets, 4 x 8' sheets.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ]
  },
@@ -14534,7 +14852,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run across the width: 16 x 12' sheets, 1 x 8' sheet.",
+   "Sheets run across the width, perpendicular to the deck flutes: 16 x 12' sheets, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ],
   "boards": [
@@ -15236,7 +15554,7 @@
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run across the width: 16 x 12' sheets, 1 x 8' sheet.",
+   "Sheets run across the width, perpendicular to the deck flutes: 16 x 12' sheets, 1 x 8' sheet.",
    "Perimeter and corner bands use full field sheets subdivided by a row of seam fastening plates with cover strip down the middle, through that band only."
   ],
   "boards": [
@@ -15338,10 +15656,10 @@
     "Zone 3 (Corner)",
     "115.1",
     "Extrapolate",
-    "6' sheet",
-    "66.5",
+    "6' subdivided",
+    "33.3",
     "6 in. o.c.",
-    "36.1",
+    "72.2",
     "4 × 12 ft"
    ]
   ],
@@ -15369,7 +15687,7 @@
    },
    {
     "w": 6,
-    "n": 1,
+    "n": 2,
     "wide": null
    }
   ],
@@ -15539,6 +15857,66 @@
   ],
   "fingers": [
    [
+    3,
+    0,
+    12.1,
+    3
+   ],
+   [
+    3,
+    17.2,
+    29.4,
+    3
+   ],
+   [
+    3,
+    72.2,
+    83.8,
+    3
+   ],
+   [
+    3,
+    118.2,
+    129.9,
+    3
+   ],
+   [
+    3,
+    173.9,
+    185.8,
+    3
+   ],
+   [
+    3,
+    190.9,
+    202,
+    3
+   ],
+   [
+    9,
+    0,
+    4,
+    3
+   ],
+   [
+    9,
+    26.3,
+    30.3,
+    3
+   ],
+   [
+    9,
+    71.7,
+    75.8,
+    3
+   ],
+   [
+    9,
+    198,
+    202,
+    3
+   ],
+   [
     42,
     0,
     12.1,
@@ -15609,11 +15987,47 @@
     190.9,
     202,
     2
+   ],
+   [
+    85,
+    0,
+    4,
+    3
+   ],
+   [
+    85,
+    198,
+    202,
+    3
+   ],
+   [
+    91,
+    0,
+    4,
+    3
+   ],
+   [
+    91,
+    198,
+    202,
+    3
+   ],
+   [
+    97,
+    0,
+    12.1,
+    3
+   ],
+   [
+    97,
+    190.9,
+    202,
+    3
    ]
   ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 2 x 12' sheets, 1 x 10' sheet, 11 x 6' sheets.",
+   "Sheets run along the length, perpendicular to the deck flutes: 2 x 12' sheets, 1 x 10' sheet, 11 x 6' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ],
   "boards": [
@@ -16009,26 +16423,37 @@
     "wide": null
    },
    {
-    "w": 10,
+    "w": 5,
     "n": 1,
     "wide": null
    },
    {
-    "w": 10,
+    "w": 5,
     "n": 1,
     "wide": null
    },
    {
-    "w": 10,
-    "n": 1,
+    "w": 5,
+    "n": 2,
     "wide": null
    }
   ],
   "strips": [
    [
     0,
-    10,
-    0,
+    5,
+    1,
+    [
+     [
+      0,
+      300
+     ]
+    ]
+   ],
+   [
+    5,
+    5,
+    1,
     [
      [
       0,
@@ -16038,8 +16463,19 @@
    ],
    [
     10,
-    10,
-    0,
+    5,
+    1,
+    [
+     [
+      0,
+      300
+     ]
+    ]
+   ],
+   [
+    15,
+    5,
+    1,
     [
      [
       0,
@@ -16225,8 +16661,19 @@
    ],
    [
     180,
-    10,
-    0,
+    5,
+    1,
+    [
+     [
+      0,
+      300
+     ]
+    ]
+   ],
+   [
+    185,
+    5,
+    1,
     [
      [
       0,
@@ -16236,8 +16683,19 @@
    ],
    [
     190,
-    10,
-    0,
+    5,
+    1,
+    [
+     [
+      0,
+      300
+     ]
+    ]
+   ],
+   [
+    195,
+    5,
+    1,
     [
      [
       0,
@@ -16246,10 +16704,107 @@
     ]
    ]
   ],
-  "fingers": [],
+  "fingers": [
+   [
+    2.5,
+    0,
+    18,
+    3
+   ],
+   [
+    2.5,
+    282,
+    300,
+    3
+   ],
+   [
+    7.5,
+    0,
+    18,
+    3
+   ],
+   [
+    7.5,
+    282,
+    300,
+    3
+   ],
+   [
+    12.5,
+    0,
+    6,
+    3
+   ],
+   [
+    12.5,
+    294,
+    300,
+    3
+   ],
+   [
+    17.5,
+    0,
+    6,
+    3
+   ],
+   [
+    17.5,
+    294,
+    300,
+    3
+   ],
+   [
+    182.5,
+    0,
+    6,
+    3
+   ],
+   [
+    182.5,
+    294,
+    300,
+    3
+   ],
+   [
+    187.5,
+    0,
+    6,
+    3
+   ],
+   [
+    187.5,
+    294,
+    300,
+    3
+   ],
+   [
+    192.5,
+    0,
+    18,
+    3
+   ],
+   [
+    192.5,
+    282,
+    300,
+    3
+   ],
+   [
+    197.5,
+    0,
+    18,
+    3
+   ],
+   [
+    197.5,
+    282,
+    300,
+    3
+   ]
+  ],
   "emptyStrips": 0,
   "legend": [
-   "Sheets run along the length: 20 x 10' sheets.",
+   "Sheets run along the length: 16 x 10' sheets, 8 x 5' sheets.",
    "Along edges that run parallel to the sheets the perimeter gets narrower perimeter sheets; field sheets that cross a perimeter or corner band are subdivided by a row of seam fastening plates with cover strip through that band only."
   ],
   "boards": [
