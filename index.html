@@ -99,6 +99,7 @@ details.alr[open]>summary{margin-bottom:12px}
 details.alr .hint{font-size:12px}
 details.alr .dr-actions button{padding:6px 10px;font-size:12.5px}
 .cfields label[hidden]{display:none!important}
+.mt-off .ws-sys,.mt-off label.f[data-a="RSYS"]{display:none!important}
 .asmw.asmw2{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.asmw2 .asvg{max-width:560px;justify-self:center}.cset.asm .agrp.agadd{display:block}.asmt{width:100%;border-collapse:collapse;font-size:12.5px}
 .asmt th{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.03em;color:var(--muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
 .asmt td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.asmt td:nth-child(2){font-weight:700;white-space:nowrap}
@@ -2879,6 +2880,9 @@ const SLOPE_MAX = 12*Math.tan(7*Math.PI/180);   // ASCE 7-22 Fig. 30.3-2A covers
 const CB_ATT = ["Same as insulation", "Adhered (Flexible FAST)", "Mechanically fastened"];
 const INSX_TYPES = ["InsulBase polyiso", "SecurShield polyiso", "Tapered InsulBase polyiso", "InsulFoam EPS", "SecurShield HD Composite"];
 const INSX_ATT = ["Adhered (Flexible FAST)", "Mechanically fastened", "Loose laid (fastened through)"];
+/* PAC CLAD metal: switched off for now (the code stays; set to false to bring the switch back) */
+const MT_OFF = true;
+if(MT_OFF) document.documentElement.classList.add("mt-off");
 const DP_MODES = ["Calculate from wind speed", "Enter from drawings (ASD)", "Enter from drawings (Ultimate)"];
 const dpOn = j => /^Enter/.test((j||CALC.job||{}).DPM||"");
 /* entered design pressures as ultimate (LRFD) psf, positive numbers, [Zone 1', 1, 2, 3]; null when not entered */
@@ -3040,7 +3044,7 @@ function newRoof(from){
   return {v, pick:"", calc:null, err:""};
 }
 function calcData(){ return {job:CALC.job, roofs:CALC.roofs.map(r=>({v:r.v, pick:r.pick, spec:r.spec||null})), active:CALC.active}; }
-function calcApplyData(d){ CALC.job = Object.assign({RC:RC_OPTS[0], VUSER:"", DPM:DP_MODES[0]}, d.job||{}); CALC.roofs = d.roofs.map(r=>({v:Object.assign({SLOPE:"1/4:12", F11:CALC.defaults.F11||"Not specified", F12:"Any", C14:"No", ADH:"As listed in the approval", CBATT:CB_ATT[0]}, r.v, /miles/i.test(r.v.B14||"") || !r.v.B14 ? {B14:"None"} : /^Torch|^Other|^Any/i.test(r.v.B14) ? {B14:"Other mfr. (UL / FM approved)"} : /^Self/i.test(r.v.B14) ? {B14:"VapAir Seal (self-adhered)"} : {}), pick:r.pick||"", spec:r.spec||null, calc:null, err:""}));
+function calcApplyData(d){ if(MT_OFF){ (d.roofs||[]).forEach(r=>{ if(r && r.v && /^Metal/.test(r.v.RSYS||"")) r.v.RSYS = "Single-ply (Carlisle)"; }); if(d.job && /^Metal/.test(d.job.RSYS||"")) d.job.RSYS = "Single-ply (Carlisle)"; } CALC.job = Object.assign({RC:RC_OPTS[0], VUSER:"", DPM:DP_MODES[0]}, d.job||{}); CALC.roofs = d.roofs.map(r=>({v:Object.assign({SLOPE:"1/4:12", F11:CALC.defaults.F11||"Not specified", F12:"Any", C14:"No", ADH:"As listed in the approval", CBATT:CB_ATT[0]}, r.v, /miles/i.test(r.v.B14||"") || !r.v.B14 ? {B14:"None"} : /^Torch|^Other|^Any/i.test(r.v.B14) ? {B14:"Other mfr. (UL / FM approved)"} : /^Self/i.test(r.v.B14) ? {B14:"VapAir Seal (self-adhered)"} : {}), pick:r.pick||"", spec:r.spec||null, calc:null, err:""}));
       CALC.roofs.forEach(r=>{ const g = r.v.G5; if(g!=="Yes" && g!=="No") r.v.G5 = parseFloat(g) >= 3 ? "Yes" : "No"; }); CALC.active = Math.min(d.active||0, CALC.roofs.length-1);
   if(!CALC.job._id) CALC.job._id = histId(); }
 function calcSave(){ try{ localStorage.setItem("csg-calc-draft", JSON.stringify(calcData())); }catch(e){} histSave(); }
