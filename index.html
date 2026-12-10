@@ -104,7 +104,13 @@ details.alr .dr-actions button{padding:6px 10px;font-size:12.5px}
 .asmt td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.asmt td:nth-child(2){font-weight:700;white-space:nowrap}
 .asmn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#0b4f9c;color:#fff;font:700 11px var(--mono)}
 .cset.asm .agrp{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;border:1px solid var(--line);border-radius:6px;padding:8px 10px 10px;order:20}
-.cset.asm .agrp[hidden]{display:none}.cset.asm .agrp.agoff{opacity:.75}.cset.asm .agrp.agadd{border:0;padding:0}
+.cset.asm .agrp[hidden]{display:none}
+.cset.asm .stk{gap:6px}.cset.asm .srow{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;border:1px solid var(--line);border-left:4px solid #d9b45a;border-radius:6px;padding:7px 9px 9px;background:#fff}
+.cset.asm .srow[data-k="vr"]{border-left-color:#4a4f55}.cset.asm .srow[data-k="cb"]{border-left-color:#b9ab84}.cset.asm .srow.sfix{border-left-color:#0b4f9c;background:#f6f8fb}
+.cset.asm .srow .sh{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:13px}.cset.asm .sbtn{margin-left:auto;display:flex;gap:3px}
+.cset.asm .sbtn button{width:26px;height:24px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer;font-size:11px;color:var(--blue)}.cset.asm .sbtn button[disabled]{opacity:.3;cursor:default}.cset.asm .sbtn button[data-m="del"]{color:var(--garnet)}
+.cset.asm .srow label.f{grid-column:span 2!important;order:0!important}.cset.asm .srow label.f.half{grid-column:span 1!important}.cset.asm .srow select,.cset.asm .srow input{width:100%}
+.cset.asm .sinfo{grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-4px}.cset.asm .sadd{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.cset.asm .sadd button{padding:5px 9px;border:1px dashed var(--blue);border-radius:6px;background:none;color:var(--blue);font:600 12px var(--mono);cursor:pointer}.cset.asm .agrp.agoff{opacity:.75}.cset.asm .agrp.agadd{border:0;padding:0}
 .cset.asm .agrp label.f{grid-column:span 2!important;order:0!important}.cset.asm .agrp label.f.half{grid-column:span 1!important}
 .cset.asm .agh{grid-column:1/-1;font:700 12px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--blue);display:flex;align-items:center;gap:6px}
 .cset.asm .agh .aga{font:500 11px/1.3 var(--mono);text-transform:none;letter-spacing:0;color:var(--muted)}
@@ -3012,7 +3018,7 @@ function calcSnapshot(i){
     if(c.adj && c.adj.length && Array.isArray(c.info)){ const ft = c.adj.reduce((t,[,a,b])=>t + b - a, 0); c.info.push(["Adjoining roof edges", Math.round(ft) + " ft of edge runs into an adjoining roof at the same level: no perimeter or corner zones along it"]); } c.openNote = openNote(c, r.v); c.memb = r.v.MEMB || "Any"; c.levelName = r.v.B5 || ("Roof " + (i+1)); c.roofNo = i + 1; c.zoneFt = ["B7","B8","B9","B10"].map(a=>parseFloat(calcVal("Layout Engine", a))); c.zonePar = !!calcVal("Wind Calc","B29"); c.planOpt = {perim: r.v.PERIM || "Half sheets", flutes: /Mechanically/i.test(c.system||"") || r.v.FLUTE !== FLUTE_BOTH ? (r.v.FLUTE || "") : "Length", adhSheet: r.v.ADHSHEET || "16"}; c.vbOpt = String(calcVal(AF_S,"AB68")||""); try{ fingerAttach(c); }catch(e){ console.warn(e); } try{ specApply(c, specFor(i)); }catch(e){ console.warn(e); }
     try{ const ix = selIdx(); c.appr = ix ? {idx:ix, sys:dbVal(ix,"System No."), table:dbVal(ix,"Table"), page:dbVal(ix,"Approval Page"), doc:dbVal(ix,"Document"), zone:dbVal(ix,"Code Zone")} : null; }catch(e){ c.appr = null; } }
   if(c){ const rc = CALC.job.RC || RC_OPTS[0];
-    c.raw = Object.assign({}, c.raw, {SLOPE: r.v.SLOPE || "1/4:12", RC: rc, CBATT: r.v.CBATT || CB_ATT[0], INSX: r.v.INSX || ""});
+    c.raw = Object.assign({}, c.raw, {SLOPE: r.v.SLOPE || "1/4:12", RC: rc, CBATT: r.v.CBATT || CB_ATT[0], INSX: r.v.INSX || "", STACK: stkSaved(r.v)});
     (c.info||[]).forEach(p=>{ if(p[0]==="Wind speed"){ const ent = parseFloat(CALC.job.VUSER) > 0, mp = !ent && vMap() > 0; if(ent && CALC.job.B7 !== LOC_OTHER) p[1] = String(p[1]).replace(/ – /, " (entered) – "); if(mp) p[1] = String(p[1]).replace(/ – /, " (ASCE 7-22 map at the building) – "); else if(!ent && vRegion() > 0) p[1] = String(p[1]).replace(/ – /, " (highest Risk Category " + String(CALC.job.RC).split(" ")[0] + " map value for the location) – "); p[1] = String(p[1]).replace(LOC_OTHER, ent ? "entered for the site" : "the site") + ", Risk Category " + rc.split(" ")[0]; } });
     { const u = dpUlt(); if(u && Array.isArray(c.press)) c.press.slice(1, 5).forEach(row=>{ if(row) row[1] = "entered"; });
       if(u && Array.isArray(c.info)) c.info.forEach(p=>{ if(p[0]==="Wind speed") p[1] = "Pressures entered from the drawings (" + (/Ultimate/.test(CALC.job.DPM) ? "Ultimate" : "ASD") + "); wind speed not used"; });
@@ -3200,58 +3206,112 @@ function calcRenderForm(){
         if(a==="G11" && !/^None/i.test(v) && /^None/i.test(rv.F11||"")) pick("F11", /^Not/i);
         if(a==="G6" && FAx && /^None/i.test(rv.F11||"")) pick("G11", /^None/i); }
       if(a==="B5") calcRenderTabs();
+      if(a==="G6") setTimeout(calcRenderForm, 0);
       calcSchedule(el.dataset.s==="job");
     });
   });
   calcRenderTabs(); calcGray(); intakeRender(); vMapHint();
 }
-/* assembly inputs grouped by layer, numbered from the deck up, each layer's attachment beside it (approval listing terms) */
-const ASM_GRP = [
-  {k:"sys", h:"System", a:["G14","G6","G8","EXINS","EXINT","G10"]},
-  {k:"deck", h:"Deck", a:["G7","F9","G9","FLUTE"]},
-  {k:"vr", h:"Vapor retarder", a:["B14"]},
-  {k:"ins", h:"Insulation", a:["F11","F12","G11","C14"]},
-  {k:"cb", h:"Cover board", a:["G12","CBATT"]},
-  {k:"mem", h:"Membrane", a:["MEMB","PERIM"]},
-];
-const ASM_RELABEL = {F11:"Thickness", F12:"Type", G11:"Attachment", C14:"Tapered?", G12:"Board", CBATT:"Attachment", B14:"Vapor retarder", G7:"Deck type", MEMB:"Membrane", G6:"System type"};
+/* ---------- assembly as a layer stack: deck at the bottom, membrane on top, the layers between in any order, each with how it is installed ---------- */
+const STK_NAME = {vr:"Vapor barrier", ins:"Insulation", cb:"Cover board"};
+const STK_INS = ["Polyiso (any approved)","InsulBase","SecurShield","Tapered InsulBase","Tapered SecurShield","EPS (InsulFoam)","H-Shield","ENRGY 3","ACFoam"];
+const STK_AD = "Adhered (Flexible FAST)", STK_FT = "Fastened through to the deck", STK_LL = "Loose laid (fastened with the layer above)";
+function stkInst(k, v){
+  const FA = /Adhered/i.test((v||{}).G6||"");
+  if(k === "vr") return ["Self-adhered", "Adhered", "Loose laid", "Torched / hot asphalt"];
+  return FA ? [STK_AD, STK_FT, STK_LL] : [STK_FT, STK_LL];
+}
+function stkProducts(k){
+  if(k === "ins") return STK_INS;
+  if(k === "vr") return (CALC.opts.B14||[]).filter(x=>!/^None/i.test(x));
+  return (CALC.opts.G12||[]).filter(x=>!/^None/i.test(x) && !/^Polyiso/i.test(x));
+}
+const stkSig = v => JSON.stringify(["F11","F12","G11","G12","CBATT","B14","C14","G6"].map(a=>(v||{})[a]||""));
+/* the stack the user built (only while the fields it set are unchanged); null when the form fields are the source */
+function stkSaved(v){ try{ const S = JSON.parse((v||{}).STACK || "null"); return Array.isArray(S) && v.STACK_SIG === stkSig(v) ? S : null; }catch(e){ return null; } }
+/* the stack shown on the form: the saved one, else built from the answers already there */
+function stkFromFields(v){
+  const S = [], FA = /Adhered/i.test(v.G6||"");
+  if(v.B14 && !/^None/i.test(v.B14)) S.push({k:"vr", p:v.B14, i: /self-adhered/i.test(v.B14) ? "Self-adhered" : /torch|hot/i.test(v.B14) ? "Torched / hot asphalt" : "Adhered"});
+  if(!/^None/i.test(v.F11||"")){
+    const f12 = String(v.F12||"Any"), tap = v.C14 === "Yes";
+    const p = /^Any/i.test(f12) ? (tap ? "Tapered InsulBase" : STK_INS[0]) : (tap && /InsulBase|SecurShield/.test(f12) ? "Tapered " + f12 : f12);
+    S.push({k:"ins", p, t: parseFloat(v.F11) || "", i: FA && /^Adhered/i.test(v.G11||"") ? STK_AD : STK_FT});
+  }
+  insxList(v).forEach(x=>S.push({k:"ins", p: /SecurShield polyiso/.test(x.t) ? "SecurShield" : /Tapered/.test(x.t) ? "Tapered InsulBase" : /EPS/.test(x.t) ? "EPS (InsulFoam)" : "InsulBase", t: parseFloat(x.h) || "", i: /^Adhered/.test(x.a||"") ? STK_AD : /^Mech/.test(x.a||"") ? STK_FT : STK_LL}));
+  const g12 = String(v.G12||"None");
+  if(/^Polyiso/i.test(g12)) S.push({k:"ins", p: /SecurShield/.test(g12) ? "SecurShield" : "InsulBase", t: parseFloat((g12.match(/(\d+(?:\.\d+)?)-?[\d.]*"/)||[])[1]) || "", i: FA && /^Adhered/i.test(v.G11||"") ? STK_AD : STK_LL});
+  else if(!/^None/i.test(g12)){ const cb = String(v.CBATT||CB_ATT[0]); S.push({k:"cb", p:g12, i: /^Adhered/.test(cb) ? STK_AD : /^Mech/.test(cb) ? STK_FT : (FA && /^Adhered/i.test(v.G11||"") ? STK_AD : STK_FT)}); }
+  return S;
+}
+/* write the stack back into the fields that pick the approval (the workbook still reads these) */
+function stkToFields(v, S){
+  const FA = /Adhered/i.test(v.G6||""), ins = S.filter(x=>x.k === "ins"), cb = S.filter(x=>x.k === "cb").pop(), vr = S.find(x=>x.k === "vr");
+  const tot = ins.reduce((a, x)=>a + (parseFloat(x.t) || 0), 0);
+  v.F11 = !ins.length ? (CALC.opts.F11||[]).find(o=>/^None/i.test(o)) || "None (non-insulated)" : !(tot > 0) ? "Not specified" : tot < 1.25 ? '1"' : tot < 1.75 ? '1.5"' : tot < 2.25 ? '2"' : tot < 2.75 ? '2.5"' : '3"+';
+  const p0 = ins.length ? ins[0].p.replace(/^Tapered /, "") : "";
+  v.F12 = !ins.length || /^Polyiso/.test(p0) ? "Any" : (CALC.opts.F12||[]).includes(p0) ? p0 : "Any";
+  v.C14 = ins.some(x=>/^Tapered/.test(x.p)) ? "Yes" : "No";
+  if(FA) v.G11 = !ins.length ? "None (membrane adhered to deck)" : ins[0].i === STK_AD ? "Adhered (Flexible FAST)" : "Fastened (B-1 / B-2 / C-1)";
+  v.G12 = cb ? cb.p : "None";
+  v.CBATT = !cb ? CB_ATT[0] : cb.i === STK_AD ? CB_ATT[1] : cb.i === STK_FT ? CB_ATT[2] : CB_ATT[0];
+  v.B14 = vr ? vr.p : "None";
+  v.INSX = ins.length > 1 ? JSON.stringify(ins.slice(1).map(x=>({t: /SecurShield/.test(x.p) ? "SecurShield polyiso" : /Tapered/.test(x.p) ? "Tapered InsulBase polyiso" : /EPS/.test(x.p) ? "InsulFoam EPS" : "InsulBase polyiso", h: x.t, a: x.i === STK_AD ? INSX_ATT[0] : x.i === STK_FT ? INSX_ATT[1] : INSX_ATT[2]}))) : "";
+  v.STACK = JSON.stringify(S); v.STACK_SIG = stkSig(v);
+}
+const ASM_HIDE = ["F11","F12","G11","G12","CBATT","B14","C14"];   // kept on the page (hidden) for the approval picking; the stack sets them
 function asmGroupForm(r){
-  const box = $("calcAsmIn"); if(!box) return;
-  ASM_GRP.forEach(g=>{
-    const d = document.createElement("div"); d.className = "agrp"; d.dataset.g = g.k;
-    d.innerHTML = `<div class="agh"><span class="agn"></span>${esc(g.h)}<span class="aga"></span></div>`;
-    g.a.forEach(a=>{ const el = box.querySelector(`label.f[data-a="${a}"]`); if(!el) return; if(ASM_RELABEL[a]){ const t = el.querySelector(".ltx"); if(t){ t.textContent = ASM_RELABEL[a]; t.title = ASM_RELABEL[a]; } } d.appendChild(el); });
-    box.appendChild(d);
-    if(g.k === "ins"){   // extra insulation layers, each with its own attachment
-      insxList(r.v).forEach((x, i)=>{
-        const e = document.createElement("div"); e.className = "agrp insx"; e.dataset.g = "insx"; e.dataset.i = i;
-        const sel = (o, v, f) => `<select data-x="${f}">${o.map(t=>`<option${t===v?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
-        e.innerHTML = `<div class="agh"><span class="agn"></span>Insulation layer ${i+2}<button type="button" class="axdel" aria-label="Remove this insulation layer">Remove</button></div>`
-          + `<label class="f cf half"><span class="lt"><span class="ltx">Type</span></span>${sel(INSX_TYPES, x.t || INSX_TYPES[0], "t")}</label>`
-          + `<label class="f cf half"><span class="lt"><span class="ltx">Thickness (in)</span></span><input type="text" inputmode="decimal" data-x="h" value="${esc(x.h||"")}" placeholder="e.g. 2"></label>`
-          + `<label class="f cf"><span class="lt"><span class="ltx">Attachment</span></span>${sel(INSX_ATT, x.a || INSX_ATT[/Adhered/i.test(r.v.G6||"") ? 0 : 2], "a")}</label>`;
-        e.querySelectorAll("[data-x]").forEach(el=>el.addEventListener(el.tagName==="SELECT" ? "change" : "input", ()=>{ const L = insxList(r.v); if(!L[i]) return; L[i][el.dataset.x] = el.value; r.v.INSX = JSON.stringify(L); calcSchedule(false); }));
-        e.querySelector(".axdel").onclick = ()=>{ const L = insxList(r.v); L.splice(i, 1); r.v.INSX = L.length ? JSON.stringify(L) : ""; calcRenderForm(); calcSchedule(false); };
-        box.appendChild(e);
-      });
-      const add = document.createElement("div"); add.className = "agrp agadd"; add.dataset.g = "insadd";
-      add.innerHTML = `<button type="button" class="axadd">+ Add insulation layer</button>`;
-      add.querySelector("button").onclick = ()=>{ const L = insxList(r.v); L.push({t:INSX_TYPES[0], h:"", a:INSX_ATT[/Adhered/i.test(r.v.G6||"") ? 0 : 2]}); r.v.INSX = JSON.stringify(L); calcRenderForm(); calcSchedule(false); };
-      box.appendChild(add);
-    }
+  const box = $("calcAsmIn"); if(!box) return; const v = r.v, FA = /Adhered/i.test(v.G6||"");
+  const mv = (a, lab) => { const el = box.querySelector(`label.f[data-a="${a}"]`); if(el && lab){ const t = el.querySelector(".ltx"); if(t){ t.textContent = lab; t.title = lab; } } return el; };
+  // system: the questions that are not a layer
+  const sys = document.createElement("div"); sys.className = "agrp"; sys.dataset.g = "sys"; sys.innerHTML = `<div class="agh">Approval and job</div>`;
+  ["G14","G8","EXINS","EXINT","G10"].forEach(a=>{ const el = mv(a); if(el) sys.appendChild(el); });
+  box.appendChild(sys);
+  // the stack, drawn top down (membrane first), numbered from the deck up
+  let S = stkSaved(v) || stkFromFields(v);
+  const okI = stkInst("ins", v); S.forEach(x=>{ if(x.k !== "vr" && !okI.includes(x.i)) x.i = okI[0]; });
+  const n = S.length + 2, card = document.createElement("div"); card.className = "agrp stk"; card.dataset.g = "stack";
+  card.innerHTML = `<div class="agh">Roof assembly</div><div class="sinfo">Top to bottom, numbered from the deck up. Use ▲ ▼ to move a layer.</div>`;
+  card.dataset.sig = stkSig(v);
+  const save = (re) => { stkToFields(v, S); card.dataset.sig = stkSig(v); if(re) calcRenderForm(); calcSchedule(false); };
+  // membrane
+  const mem = document.createElement("div"); mem.className = "srow sfix"; mem.innerHTML = `<div class="sh"><span class="agn">${n}</span><b>Membrane</b></div>`;
+  [["MEMB","Membrane"],["G6","Installed"],["PERIM","Perimeter sheets"]].forEach(([a,l])=>{ const el = mv(a, l); if(el) mem.appendChild(el); });
+  card.appendChild(mem);
+  // the layers between, top first
+  S.slice().reverse().forEach((x, ri)=>{
+    const i = S.length - 1 - ri, row = document.createElement("div"); row.className = "srow"; row.dataset.k = x.k;
+    const sel = (o, val, f) => `<select data-x="${f}">${(o.includes(val) || !val ? o : [val, ...o]).map(t=>`<option${t===val?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
+    row.innerHTML = `<div class="sh"><span class="agn">${i + 2}</span><b>${STK_NAME[x.k]}</b><span class="sbtn"><button type="button" data-m="up" ${i === S.length-1 ? "disabled" : ""} aria-label="Move up">▲</button><button type="button" data-m="dn" ${i === 0 ? "disabled" : ""} aria-label="Move down">▼</button><button type="button" data-m="del" aria-label="Remove">✕</button></span></div>`
+      + `<label class="f cf${x.k === "ins" ? " half" : ""}"><span class="lt"><span class="ltx">Product</span></span>${sel(stkProducts(x.k), x.p, "p")}</label>`
+      + (x.k === "ins" ? `<label class="f cf half"><span class="lt"><span class="ltx">Thickness (in)</span></span><input type="text" inputmode="decimal" data-x="t" value="${esc(x.t||"")}" placeholder="e.g. 2"></label>` : "")
+      + `<label class="f cf"><span class="lt"><span class="ltx">Installed</span></span>${sel(stkInst(x.k, v), x.i, "i")}</label>`;
+    row.querySelectorAll("[data-x]").forEach(el=>el.addEventListener(el.tagName === "SELECT" ? "change" : "input", ()=>{ x[el.dataset.x] = el.value; save(false); }));
+    row.querySelectorAll("[data-m]").forEach(b=>b.onclick = ()=>{ const m = b.dataset.m;
+      if(m === "del") S.splice(i, 1); else { const j = m === "up" ? i + 1 : i - 1; if(j < 0 || j >= S.length) return; [S[i], S[j]] = [S[j], S[i]]; }
+      save(true); });
+    card.appendChild(row);
   });
+  // deck
+  const dk = document.createElement("div"); dk.className = "srow sfix"; dk.innerHTML = `<div class="sh"><span class="agn">1</span><b>Deck</b></div>`;
+  [["G7","Deck type"],["F9","Steel gauge"],["G9","Steel grade"],["FLUTE","Flutes run along"]].forEach(([a,l])=>{ const el = mv(a, l); if(el) dk.appendChild(el); });
+  card.appendChild(dk);
+  // add a layer
+  const add = document.createElement("div"); add.className = "sadd";
+  add.innerHTML = `<span>Add a layer:</span>` + ["ins","cb","vr"].map(k=>`<button type="button" data-k="${k}">+ ${STK_NAME[k]}</button>`).join("");
+  add.querySelectorAll("button").forEach(b=>b.onclick = ()=>{ const k = b.dataset.k, inst = stkInst(k, v), p = stkProducts(k)[0] || "";
+    const x = {k, p, t:"", i: k === "vr" ? "Self-adhered" : FA || k === "cb" || !S.some(y=>y.k === "ins") ? inst[0] : STK_LL};
+    if(k === "vr") S.unshift(x);   // on the deck; move it up if it goes over the insulation
+    else if(k === "cb") S.push(x);   // under the membrane
+    else { const c0 = S.findIndex(y=>y.k === "cb"); S.splice(c0 < 0 ? S.length : c0, 0, x); }   // over the insulation, under the cover board
+    save(true); });
+  card.appendChild(add);
+  box.appendChild(card);
+  // the fields the stack sets: hidden, still on the page
+  const hid = document.createElement("div"); hid.className = "agrp"; hid.dataset.g = "hid"; hid.hidden = true;
+  ASM_HIDE.forEach(a=>{ const el = mv(a); if(el) hid.appendChild(el); }); box.appendChild(hid);
 }
-/* layer numbers in the form: deck 1, then each layer that is there; a layer that isn't there gets a dash */
-function asmNumber(){
-  const box = $("calcAsmIn"); if(!box) return; const v = CALC.roofs[CALC.active].v, FA = /Adhered/i.test(v.G6||""), MA = /Mechanically/i.test(v.G6||""), RB = /RhinoBond/i.test(v.G6||"");
-  const has = {deck:true, vr: !!v.B14 && !/^None/i.test(v.B14), ins: !/^None/i.test(v.F11||""), cb: !!v.G12 && !/^None/i.test(v.G12), mem:true};
-  let n = 0; box.querySelectorAll(".agrp").forEach(d=>{ const g = d.dataset.g, el = d.querySelector(".agn"); if(!el) return;
-    if(g === "sys" || g === "insadd"){ el.textContent = ""; return; }
-    const on = g === "insx" ? true : has[g]; el.textContent = on ? String(++n) : "–"; d.classList.toggle("agoff", !on); });
-  const at = (g, t) => { const el = box.querySelector(`.agrp[data-g="${g}"] .aga`); if(el) el.textContent = t ? " · " + t : ""; };
-  at("mem", MA ? "mechanically attached, fasteners and plates in the laps" : RB ? "induction welded to RhinoBond plates" : FA ? "fully adhered" : "");
-  at("deck", ""); at("ins", MA || RB ? "fastened through the top board" : ""); at("cb", MA ? "fastened through to the deck" : RB ? "RhinoBond plates" : "");
-}
+function asmNumber(){}
 function calcRenderTabs(){
   $("roofTabs").innerHTML = CALC.roofs.map((r,i)=>`<button type="button" class="tab${i===CALC.active?" on":""}" data-i="${i}" role="tab" aria-selected="${i===CALC.active}">${esc(r.v.B5 || ("Roof " + (i+1)))}${r.err&&!r.calc?' <span class="dot" title="Needs inputs"></span>':""}</button>`).join("")
     + `<button type="button" class="tab add" id="roofAdd">+ Add roof</button>`;
@@ -3281,8 +3341,8 @@ function openNote(c, v){
 function calcGray(){
   const r = CALC.roofs[CALC.active].v, ret = /metal retrofit/i.test(r.G8||"");
   ["DP0","DP1","DP2","DP3"].forEach(a=>{ const el = $("cf-"+a); if(el) el.closest("label").hidden = !dpOn(); });
-  document.querySelectorAll("#calcAsmIn .agrp").forEach(d=>{ d.hidden = mtIs(r) && d.dataset.g !== "sys"; });
-  try{ asmNumber(); }catch(e){}
+  document.querySelectorAll("#calcAsmIn .agrp").forEach(d=>{ d.hidden = d.dataset.g === "hid" || (mtIs(r) && d.dataset.g !== "sys"); });
+  { const card = document.querySelector("#calcAsmIn .stk"); if(card && card.dataset.sig !== stkSig(r)) setTimeout(calcRenderForm, 0); }
   { const mt = mtIs(r), steep = slopeNum(r.SLOPE) > SLOPE_MAX + 1e-9, SP = ["G14","G6","G7","FLUTE","G8","EXINS","EXINT","PERIM","MEMB","F9","G9","G10","F11","G11","F12","G12","CBATT","B14","C14","OPEN","OWALL","OPENW"];
     document.body.classList.toggle("mt-on", mt);
     const leg = document.querySelector("#calcAsmIn") && document.querySelector("#calcAsmIn").closest("fieldset"); if(leg && leg.querySelector("legend")) leg.querySelector("legend").textContent = mt ? "Metal panel (these pick the approval)" : "Assembly (these pick the approval)";
@@ -3516,7 +3576,18 @@ function asmLayers(c){
     if(c.exIns) L.push({k:"iso", t:"Existing insulation (stays): " + c.exIns.replace(/ existing /, " "), h:24});
     L.push({k:ex, t:"Existing roof: " + app.replace(/^Recover\s*[–-]\s*/i,""), h:9});
   }
-  if(raw.B14 && raw.B14 !== "None") L.push({k:"vr", t:"Vapor barrier", h:3});
+  const STK = Array.isArray(raw.STACK) && raw.STACK.length ? raw.STACK : null;   // the layer stack built on the form: its order and installation win
+  if(!STK && raw.B14 && raw.B14 !== "None") L.push({k:"vr", t:"Vapor barrier", h:3});
+  if(STK){
+    STK.forEach((x, xi)=>{
+      if(x.k === "vr"){ L.push({k:"vr", t:"Vapor barrier: " + x.p + " (" + String(x.i||"").toLowerCase() + ")", h:3}); return; }
+      const nm = x.k === "cb" ? "Cover board: " + epsName(x.p).replace(/®/g,"").replace(/\s+/g," ").trim() : (parseFloat(x.t) > 0 ? parseFloat(x.t) + '" ' : "") + (/^Polyiso/.test(x.p) ? "Polyiso" : x.p) + " insulation";
+      if(FA && x.i === STK_AD) L.push({k:"beads", t:`Flexible FAST adhesive (${x.k === "cb" ? "cover board" : "insulation"})`, h:3});
+      const k = x.k === "cb" ? (/DensDeck|Dens Deck|Gypsum|SECUROCK|EcoStorm/i.test(x.p) ? "gyp" : "hd") : /EPS/i.test(x.p) ? "eps" : "iso";
+      L.push({k, src:x.p, t:nm, h: x.k === "cb" ? 12 : Math.max(18, Math.min(34, (parseFloat(x.t) || 2) * 12)), plates: FA && x.i === STK_FT ? "insul" : null});
+    });
+    if(RB){ const tb = [...L].reverse().find(y=>/^(iso|eps|hd|gyp)$/.test(y.k)); L.forEach(y=>{ if(/^(iso|eps|hd|gyp)$/.test(y.k)) y.plates = null; }); if(tb) tb.plates = "rb"; }
+  } else {
   // insulation
   const polyTop = /^Polyiso/i.test(top), flute = /flute/i.test(top);
   const insDet = (c.detail||[]).filter(p=>/^Insulation/i.test(p[0])).map(p=>String(p[1]).trim());
@@ -3558,6 +3629,7 @@ function asmLayers(c){
     if(cbAdh) L.push({k:"beads", t:"Flexible FAST adhesive (cover board)", h:3});
     L.push({k:/DensDeck|Dens Deck|Gypsum|SECUROCK|EcoStorm/i.test(coverName) ? "gyp" : "hd", t:"Cover board: " + epsName(coverName).replace(/®/g,"").replace(/\s+/g," ").trim(), h:12, plates: cbFast ? "insul" : null});
     if(RB){ L.forEach(x=>{ if(x.k==="iso") x.plates = null; }); L[L.length-1].plates = "rb"; }
+  }
   }
   // membrane attachment
   const mem = (pvc ? "Sure-Flex PVC" : "Sure-Weld TPO") + (fb ? " FleeceBACK" : "") + " membrane" + ((memTxt.match(/(\d{2,3})-mil/)||[])[1] ? ", " + memTxt.match(/(\d{2,3})-mil/)[1] + "-mil" : "");
@@ -3785,10 +3857,10 @@ function asmRows(c){
   const mb = MA ? letMA(c, 0) : RB ? letRB(c, 0) : letFA(c);
   top.push(["Membrane", mb.join(" ")]);
   letLayers(c, 0).forEach(x=>top.push([x[0], x[1]]));
-  if(r.B14 && r.B14 !== "None") top.push(["Vapor Barrier", /VapAir|725/i.test(r.B14) || /^Yes/i.test(r.B14) ? "VapAir Seal™ 725TR Air and Vapor Barrier adhered to the primed deck." : String(r.B14)]);
+  if(!(r.STACK && r.STACK.length) && r.B14 && r.B14 !== "None") top.push(["Vapor Barrier", /VapAir|725/i.test(r.B14) || /^Yes/i.test(r.B14) ? "VapAir Seal™ 725TR Air and Vapor Barrier adhered to the primed deck." : String(r.B14)]);
   let ex = ""; try{ ex = letExisting(c, {}); }catch(e){} if(ex) top.push(["Existing System", ex]);
   top.push(["Deck", letDeck(c)]);
-  return top.reverse().map((x, i)=>{ const t = String(x[1]||"").trim(), m = t.match(/^(.*?)\s((?:adhered|mechanically|loose laid|secured|induction|fastened|heat welded)\b.*)$/i);
+  return top.reverse().map((x, i)=>{ const t = String(x[1]||"").trim(), m = t.match(/^(.*?)\s((?:self-adhered|torch-applied|adhered|mechanically|loose laid|secured|induction|fastened|heat welded)\b.*)$/i);
     return {n:i+1, k:x[0], t, prod: m ? m[1].replace(/[,;]\s*$/, "") : t.replace(/\.$/, ""), att: m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : ""}; });
 }
 function asmRowsHtml(rows){
@@ -4643,13 +4715,26 @@ function letLayers(c, style){
   const cbA = String(r.CBATT||"Same as insulation");
   const how = L.map(([lab, , x])=>{ if(!FA) return {}; const m = x ? String(x.a||"") : lab === "Cover Board" && !/^Same/i.test(cbA) ? cbA : null;
     if(m == null) return {adh: adhIns, fast: fastIns}; return {adh: /^Adhered/i.test(m), fast: /^Mech/i.test(m), loose: /^Loose/i.test(m)}; });
+  // the layer stack built on the form: its order (vapor barrier above or below the insulation) and each layer's installation
+  const STK = Array.isArray(r.STACK) && r.STACK.length ? r.STACK : null;
+  if(STK){ L.length = 0; how.length = 0;
+    STK.slice().reverse().forEach(x=>{
+      if(x.k === "vr"){ L.push(["Vapor Barrier", {name:x.p, vr:true, i:x.i}]); how.push({vr:true}); return; }
+      const base = x.k === "cb" ? String(x.p).replace(/\s+([\d.\/]+"\+?)$/, ", $1") : /^Polyiso/.test(x.p) ? "InsulBase" : /^Tapered /.test(x.p) ? x.p.replace(/^Tapered (\w+)/, "Tapered $1® Polyisocyanurate insulation") : x.p;
+      L.push([x.k === "cb" ? "Cover Board" : "Insulation", letLayerName(base + (x.k !== "cb" && parseFloat(x.t) > 0 ? ", " + parseFloat(x.t) + '"' : ""), c)]);
+      how.push({adh: x.i === STK_AD, fast: x.i === STK_FT, loose: x.i === STK_LL}); });
+  }
+  const firstBoard = L.findIndex(y=>!(y[1] && y[1].vr)), prevBoard = i => { for(let j=i-1;j>=0;j--) if(!(L[j][1] && L[j][1].vr)) return j; return -1; };
   const fast = /^Structural/i.test(deck) ? "Carlisle HD 14-10" : /^LWC/i.test(deck) ? "Carlisle HP-X™" : "Carlisle InsulFast™";
   const {Z, has} = letZones(c), per = i => Z[i] && Z[i].per, rib = i => Z[i] && Z[i].rib;
   let adhName = "Flexible FAST™ Adhesive"; try{ if(/OlyBond|OB500/i.test(alrFromCalc(c).insAdh||"")) adhName = "OlyBond 500® Adhesive"; }catch(e){}
   const out = [];
   L.forEach(([lab, n], i)=>{
-    const top = i === 0, hw = how[i] || {}, aIns = FA ? !!hw.adh : adhIns, fIns = FA ? !!hw.fast : fastIns, board = aIns ? "[4'x 4' boards]" : "[4'x 8' boards]";
-    const aboveFast = FA ? i > 0 && !!(how[i-1]||{}).fast : true;
+    if(n && n.vr){ const below = i === L.length - 1 ? "deck" : "layer below", nm = /VapAir/i.test(n.name) ? "VapAir Seal™ 725TR Air and Vapor Barrier" : n.name.replace(/\s*\((self-adhered|hot asphalt.*|torch.*)\)\s*$/i, "");
+      const how2 = /^Self/i.test(n.i) ? `self-adhered to the ${below === "deck" ? "primed deck" : "layer below"}` : /^Adhered/i.test(n.i) ? `adhered to the ${below}` : /^Torch/i.test(n.i) ? `torch-applied or set in hot asphalt over the ${below}` : "loose laid";
+      out.push(["Vapor Barrier", `${nm} ${how2}.`]); return; }
+    const pb = prevBoard(i), top = i === firstBoard, hw = how[i] || {}, aIns = FA ? !!hw.adh : adhIns, fIns = FA ? !!hw.fast : fastIns, board = aIns ? "[4'x 4' boards]" : "[4'x 8' boards]";
+    const aboveFast = FA ? pb >= 0 && !!(how[pb]||{}).fast : true;
     let att;
     if(aIns){ const zr = [0,1,2,3].filter(has).map(z=>+(rib(z) || (z>1 ? 6 : 12)));
       att = style === 1 ? `adhered with ${adhName}: ${[0,1,2,3].filter(has).map(z=>`${["Zone 1'","Zone 1","Zone 2","Zone 3"][z]} ${rib(z) || (z>1 ? 6 : 12)}" o.c.`).join(", ")} bead spacing`
@@ -4695,7 +4780,7 @@ function letAssembly(c, style, cs){
   rows.push(["Membrane", mb[0]]); mb.slice(1).forEach(x=>rows.push(["", x]));
   letLayers(c, style).forEach(x=>rows.push(x));
   LET_CAV.filter(k=>k.at==="row" && letCavOn(k.k, cs)).forEach(k=>rows.push([k.row, k.txt]));
-  if(r.B14 && r.B14 !== "None"){ const vap = /VapAir|725/i.test(r.B14) || /^Yes/i.test(r.B14) ? "VapAir Seal™ 725TR Air and Vapor Barrier adhered to the primed deck" : r.B14;
+  if(!(r.STACK && r.STACK.length) && r.B14 && r.B14 !== "None"){ const vap = /VapAir|725/i.test(r.B14) || /^Yes/i.test(r.B14) ? "VapAir Seal™ 725TR Air and Vapor Barrier adhered to the primed deck" : r.B14;
     rows.push(["Vapor Barrier", vap]); if(/primed/.test(vap) && !/Steel/i.test(String(c.deck||r.G7||""))) rows.push(["Primer", "CCW 702 or CAV-GRIP™ III Low-VOC Adhesive/Primer"]); }
   let ex = letExisting(c, cs); const exc = LET_CAV.filter(k=>k.at==="existing" && letCavOn(k.k, cs)).map(k=>k.txt);
   if(ex || (letApp(c) === LET_TYPES[4] && exc.length)) rows.push(["Existing System", [ex || "Existing roof system.", ...exc].join(" ")]);
