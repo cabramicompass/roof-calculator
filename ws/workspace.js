@@ -46,6 +46,7 @@
         <div class="ws-more"><button type="button" class="ws-btn" id="wsMoreBtn" aria-haspopup="true" aria-expanded="false">More</button>
           <div class="ws-menu" id="wsMenu" hidden>
             <button type="button" id="wsNew">New job</button>
+            <a href="details.html" target="_blank" rel="noopener">Detail builder (prototype)</a>
             <a href="https://github.com/cabramicompass/roof-calculator/issues/new?template=problem.md" target="_blank" rel="noopener">Report a problem</a>
             <small>Archived</small>
             <button type="button" id="wsAlr">Assembly letter request</button>
