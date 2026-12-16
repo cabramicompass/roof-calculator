@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detail Builder (prototype) | Compass Sales Group</title>
+<style>
+:root{--ink:#17202a;--muted:#5d6b7a;--line:#dde3ea;--bg:#f4f6f9;--blue:#0b4a8b;--card:#fff}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line)}
+header img{height:28px}header h1{font-size:17px;margin:0}header .tag{font-size:11px;font-weight:700;color:#8a5a00;background:#fff3d6;border:1px solid #f0d28a;border-radius:10px;padding:1px 8px}
+header a{margin-left:auto;color:var(--blue);text-decoration:none;font-weight:600}
+main{display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin:0 0 10px}
+label{display:block;margin:0 0 10px;font-size:13px;color:var(--muted)}
+label span{display:block;margin-bottom:3px}
+select,input{width:100%;padding:7px 9px;border:1px solid #c8d0da;border-radius:7px;font:inherit;color:var(--ink);background:#fffbea}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.src{font-size:12px;color:var(--muted);background:#f6f8fb;border:1px solid var(--line);border-radius:7px;padding:8px;margin-bottom:12px}
+.src b{color:var(--ink)}
+.layers{margin:0;padding:0;list-style:none;font-size:12.5px}.layers li{padding:5px 0;border-bottom:1px solid var(--line)}.layers li:last-child{border:0}
+.layers .k{font-weight:700;color:var(--ink)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+button{padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:#fff;font:600 13px system-ui;cursor:pointer}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.draw{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+.draw svg{width:100%;height:auto;display:block}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><img src="img/compass_h.png" alt="Compass Sales Group"><h1>Detail Builder</h1><span class="tag">PROTOTYPE</span><a href="index.html">← Calculator</a></header>
+<main>
+  <div>
+    <div class="card">
+      <h2>Detail</h2>
+      <label><span>Condition</span><select id="cond"><option>Parapet wall with metal coping</option></select></label>
+      <div class="src" id="src"></div>
+      <label><span>Roof (from the open job)</span><select id="roof"></select></label>
+      <div class="row">
+        <label><span>Parapet height above roof (in)</span><input id="H" type="number" min="8" max="60" step="1" value="18"></label>
+        <label><span>Wood nailer</span><select id="nail"><option value="1">One 2x</option><option value="2">Two 2x</option><option value="0">None</option></select></label>
+      </div>
+      <label><span>Wall</span><select id="wall"><option>8" CMU</option><option>8" concrete</option><option>Steel stud with sheathing</option><option>Wood stud with sheathing</option></select></label>
+      <label><span>Top of flashing</span><select id="top"><option>Wraps over wall, under coping</option><option>Termination bar + counterflashing</option></select></label>
+      <div class="row">
+        <label><span>Deck</span><select id="deck"><option>Steel</option><option>Concrete</option><option>Wood</option></select></label>
+        <label><span>Membrane attachment</span><select id="sys"><option>Mechanically Attached</option><option>Fully Adhered</option><option>RhinoBond</option></select></label>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Layers (deck up)</h2>
+      <ul class="layers" id="layers"></ul>
+      <div class="note">Layers come from the assembly stack in the calculator. Change them there and reload this page.</div>
+    </div>
+  </div>
+  <div>
+    <div class="draw"><div id="svg"></div></div>
+    <div class="btns"><button class="primary" id="pdf">Download PDF</button><button id="dxf">Download DXF (AutoCAD)</button></div>
+    <div class="note">Prototype for submittal discussions. Verify against Carlisle's standard details, the current Carlisle specification and the approved shop drawings.</div>
+  </div>
+</main>
+<script src="vendor/pdf-lib.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- the open job (the calculator keeps it in this browser) ---------- */
+let JOB = null;
+try{ JOB = JSON.parse(localStorage.getItem("csg-calc-draft") || "null"); }catch(e){}
+const roofs = (JOB && Array.isArray(JOB.roofs)) ? JOB.roofs : [];
+const projName = () => (JOB && JOB.job && (JOB.job.B6 || JOB.job.name)) || (roofs[0] && roofs[0].v && roofs[0].v.B6) || "";
+
+function stackOf(v){
+  let S = null; try{ S = JSON.parse(v.STACK || "null"); }catch(e){}
+  if(Array.isArray(S) && S.length) return S;
+  // no stack saved: build it from the answers
+  S = [];
+  if(v.B14 && !/^None/i.test(v.B14)) S.push({k:"vr", p:v.B14, i:/self/i.test(v.B14) ? "Self-adhered" : "Adhered"});
+  if(!/^None/i.test(v.F11||"")) S.push({k:"ins", p:/^Any/i.test(v.F12||"Any") ? "InsulBase" : v.F12, t:parseFloat(v.F11)||"", i:/^Adhered/i.test(v.G11||"") ? "Adhered (Flexible FAST)" : "Fastened through to the deck"});
+  if(v.G12 && !/^None/i.test(v.G12)) S.push({k:"cb", p:v.G12, i:"Fastened through to the deck"});
+  return S;
+}
+const DEFAULT_STACK = [{k:"ins", p:"InsulBase", t:2, i:"Fastened through to the deck"}, {k:"cb", p:'SecurShield HD Plus 1/2"', i:"Fastened through to the deck"}];
+
+function fillRoofs(){
+  const sel = $("roof");
+  if(!roofs.length){ sel.innerHTML = "<option>No job open: sample layers</option>"; sel.disabled = true; }
+  else sel.innerHTML = roofs.map((r,i)=>`<option value="${i}">Roof ${i+1}${r.v && r.v.B11 ? ` (${r.v.B11}' x ${r.v.B12}')` : ""}</option>`).join("");
+  if(JOB && JOB.active != null) sel.value = String(Math.min(JOB.active, roofs.length-1));
+}
+function jobSettings(){
+  const r = roofs[+$("roof").value || 0], v = (r && r.v) || {};
+  $("src").innerHTML = roofs.length ? `Job: <b>${esc(projName() || "Untitled job")}</b>` : "No job is open in the calculator on this computer, so sample layers are shown.";
+  if(v.G7){ $("deck").value = /Concrete/i.test(v.G7) ? "Concrete" : /Wood|Plywood|OSB/i.test(v.G7) ? "Wood" : "Steel"; }
+  if(v.G6){ $("sys").value = /Adhered/i.test(v.G6) ? "Fully Adhered" : /Rhino/i.test(v.G6) ? "RhinoBond" : "Mechanically Attached"; }
+  return v;
+}
+
+/* ---------- names ---------- */
+const brand = p => String(p||"")
+  .replace(/^Polyiso \(any approved\)$/,"InsulBase") .replace(/\bInsulBase\b(?!®)/,"InsulBase®").replace(/\bSecurShield\b(?!®)/,"SecurShield®")
+  .replace(/\bDensDeck\b(?!®)/,"DensDeck®").replace(/\bInsulFoam\b(?!®)/,"InsulFoam®").replace(/\bVapAir Seal\b(?!™)/,"VapAir Seal™").replace(/\s*\((self-adhered|hot asphalt.*|torch.*)\)/i,"");
+const insName = x => /InsulBase|SecurShield|Polyiso/i.test(x.p) && !/HD|Composite/i.test(x.p) ? brand(x.p) + " polyiso insulation" : brand(x.p);
+const howTxt = (x, sysTxt) => /^Adhered/i.test(x.i) ? "adhered with Flexible FAST™ adhesive" : /^Loose/i.test(x.i) ? "loose laid" : /^Self/i.test(x.i) ? "self-adhered" : /^Torch/i.test(x.i) ? "torch-applied" : "mechanically fastened";
+const thk = x => { if(parseFloat(x.t) > 0) return +x.t; const p = String(x.p), f = p.match(/(?:(\d+)\s+)?(\d+)\/(\d+)"/); if(f) return (+f[1]||0) + f[2]/f[3]; const m = p.match(/(\d+(?:\.\d+)?)(?:-[\d.]+)?"/); return m ? +m[1] : x.k === "cb" ? 0.5 : x.k === "vr" ? 0.06 : 2; };
+const fmtIn = n => { const w = Math.floor(n + 1e-6), f = n - w, fr = [[.25,"1/4"],[.375,"3/8"],[.5,"1/2"],[.625,"5/8"],[.75,"3/4"]].find(a=>Math.abs(a[0]-f) < .02); return (w ? w : "") + (fr ? (w ? " " : "") + fr[1] : "") + '"'; };
+
+/* ---------- geometry (inches, y up; roof to the left, wall face at x = 0) ---------- */
+function build(){
+  const v = (roofs[+$("roof").value || 0] || {}).v || {};
+  const S = (roofs.length ? stackOf(v) : DEFAULT_STACK).slice();
+  $("layers").innerHTML = S.length ? S.map(x=>`<li><span class="k">${x.k === "vr" ? "Vapor barrier" : x.k === "cb" ? "Cover board" : "Insulation"}</span>: ${esc((parseFloat(x.t) > 0 ? fmtIn(+x.t) + " " : "") + brand(x.p))}, ${esc(String(x.i||"").replace(/^./, c=>c.toLowerCase()))}</li>`).join("") : "<li>No layers above the deck</li>";
+  const H = Math.max(8, Math.min(60, +$("H").value || 18)), nN = +$("nail").value, wall = $("wall").value, top = $("top").value, deck = $("deck").value, sys = $("sys").value;
+  const L = 22, P = [], C = [];   // P: shapes, C: callouts {x,y,side,t}
+  const rect = (x, y, w, h, o={}) => P.push(Object.assign({t:"rect", x, y, w, h}, o));
+  const poly = (pts, o={}) => P.push(Object.assign({t:"poly", pts}, o));
+  const call = (x, y, side, t) => C.push({x, y, side, t});
+
+  // deck
+  let deckTop = 0, deckBot;
+  if(deck === "Steel"){
+    const pts = []; for(let x = -L; x < 0; x += 6){ pts.push([x,0],[x+1,0],[x+1.75,-1.5],[x+4.25,-1.5],[x+5,0]); } pts.push([0,0]);
+    poly(pts.filter(p=>p[0] <= 0).concat([[0,-0.06]]), {w:0.9, layer:"DECK"}); deckBot = -1.5;
+    call(-L+9.5, -1.5, "L", `${v.F9 ? v.F9 + " ga. " : ""}steel roof deck`);
+  } else if(deck === "Concrete"){ rect(-L, -6, L, 6, {hatch:"conc", layer:"DECK"}); deckBot = -6; call(-L+6, -3, "L", "Structural concrete deck"); }
+  else { rect(-L, -0.75, L, 0.75, {hatch:"wood", layer:"DECK"}); deckBot = -0.75; call(-L+6, -0.4, "L", "Wood roof deck (plywood / OSB)"); }
+
+  // layers on the deck
+  let y = deckTop;
+  S.forEach(x=>{
+    const t = thk(x);
+    if(x.k === "vr"){ rect(-L, y, L, 0.12, {fill:"#333", layer:"VAPOR"}); call(-L+4, y+0.06, "L", `${brand(x.p)} vapor barrier, ${howTxt(x)}`); y += 0.12; return; }
+    rect(-L, y, L, t, {hatch: x.k === "cb" ? "board" : "insul", layer:"INSUL"});
+    call(-L + (x.k === "cb" ? 14 : 3), y + t/2, "L", `${fmtIn(t)} ${x.k === "cb" ? brand(x.p).replace(/\s+[\d.\/]+"$/, "") + " cover board" : insName(x)}, ${howTxt(x)}`);
+    y += t;
+  });
+  const T = y;   // top of the roof assembly
+
+  // wall
+  const WT = wall === "Steel stud with sheathing" ? 7.25 : wall === "Wood stud with sheathing" ? 6.75 : 7.625;
+  const wallBot = Math.min(deckBot, 0) - 8, nailH = nN * 1.5, wallTop = T + H - nailH;
+  if(/CMU/.test(wall)){ rect(0, wallBot, WT, wallTop - wallBot, {hatch:"cmu", layer:"WALL"}); call(WT/2, T + H*0.55, "R", '8" CMU parapet wall'); }
+  else if(/concrete/.test(wall)){ rect(0, wallBot, WT, wallTop - wallBot, {hatch:"conc", layer:"WALL"}); call(WT/2, T + H*0.55, "R", '8" concrete parapet wall'); }
+  else {
+    const sh = 0.625, wood = /Wood/.test(wall);
+    rect(0, wallBot, sh, wallTop - wallBot, {hatch:"board", layer:"WALL"});
+    rect(sh, wallBot, WT - 2*sh, wallTop - wallBot, {dash:true, layer:"WALL"});
+    rect(WT - sh, wallBot, sh, wallTop - wallBot, {hatch:"board", layer:"WALL"});
+    call(sh/2, T + H*0.62, "R", '5/8" sheathing on parapet (by others)');
+    call(WT/2, T + H*0.4, "R", wood ? "Wood stud parapet framing (by others)" : "Steel stud parapet framing (by others)");
+  }
+  // break lines below the wall and at the left end of the field
+  const brk = (x0, y0, x1, y1) => { const mx = (x0+x1)/2, my = (y0+y1)/2, dx = x1-x0, dy = y1-y0; poly([[x0,y0],[mx - dx*0.08 + dy*0.06, my - dy*0.08 - dx*0.06],[mx + dx*0.08 - dy*0.06, my + dy*0.08 + dx*0.06],[x1,y1]], {w:0.4, layer:"BREAK"}); };
+  brk(-1, wallBot, WT + 1, wallBot); brk(-L, deckBot - 1, -L, T + 1);
+
+  // nailers on top of the wall
+  for(let i=0;i<nN;i++){ rect(0, wallTop + i*1.5, WT, 1.5, {hatch:"wood", layer:"NAILER"}); }
+  if(nN) call(WT*0.7, wallTop + nailH/2, "R", `${nN === 2 ? "Two" : "One"} 2x wood nailer${nN === 2 ? "s" : ""}, anchored to the wall`);
+
+  // membrane: field sheet, and the flashing up the wall
+  const o = 0.12, attTxt = sys === "Fully Adhered" ? "adhered with Sure-Weld® Bonding Adhesive" : sys === "RhinoBond" ? "induction welded to RhinoBond® plates" : "mechanically fastened in the laps";
+  poly([[-L, T+o],[-0.3, T+o],[-0.3, T+1.8]], {w:1.6, layer:"MEMB"});
+  call(-L+5, T+o, "L", `60-mil Sure-Weld® TPO membrane, ${attTxt}`);
+  // additional securement at the base of the wall
+  const fx = -1.6; poly([[fx-0.8, T+o+0.08],[fx+0.8, T+o+0.08]], {w:1.2, layer:"FAST"}); poly([[fx, T+o+0.08],[fx, deckBot + 0.2]], {w:0.7, layer:"FAST"});
+  call(fx - 0.6, T + o + 0.08, "L", "Additional membrane securement at base of wall: fasteners and plates per Carlisle specification");
+  // flashing
+  const lap = 6, fo = o + 0.13;
+  let flashTop;
+  if(top === "Wraps over wall, under coping"){
+    flashTop = [[-0.15 - fo, T + H + fo],[WT + fo, T + H + fo],[WT + fo, T + H - 2.5]];
+    poly([[-lap, T+fo],[-fo, T+fo],[-fo, T + H + fo]].concat(flashTop.slice(1)), {w:1.6, layer:"FLASH", color:"#0b4a8b"});
+    call(WT*0.3, T + H + fo, "R", "Flashing wraps over nailer and 2\" min. down outside face, fastened under coping");
+  } else {
+    const tb = T + Math.min(H - 3, Math.max(8, H - 6));
+    poly([[-lap, T+fo],[-fo, T+fo],[-fo, tb + 0.6]], {w:1.6, layer:"FLASH", color:"#0b4a8b"});
+    rect(-fo - 0.35, tb - 0.5, 0.25, 1, {fill:"#444", layer:"TERM"});
+    call(-fo - 0.2, tb, "L", 'Carlisle Termination Bar fastened 6" o.c.; Universal Single-Ply Sealant along the top edge');
+    // surface-mounted counterflashing lapping 4" over the termination bar
+    const cf = tb + 4;
+    poly([[-0.05, cf],[-1.1, cf - 0.6],[-1.1, tb - 0.9],[-0.6, tb - 0.6]], {w:0.9, layer:"METAL"});
+    call(-1.1, tb + 1.8, "L", "Metal counterflashing (by others), laps 4\" min. over the termination, sealed at top");
+  }
+  call(-lap + 0.5, T + fo, "L", `Sure-Weld® TPO reinforced flashing, adhered with Sure-Weld® Bonding Adhesive; heat-welded to the field membrane, 6" min. onto the roof`);
+
+  // metal coping
+  const ct = T + H + (top === "Wraps over wall, under coping" ? fo + 0.15 : 0.15), dr = 3;
+  poly([[-0.9, ct - dr],[-0.5, ct - dr + 0.4],[-0.5, ct],[WT + 0.6, ct + 0.35],[WT + 0.6, ct - dr],[WT + 0.9, ct - dr - 0.4]], {w:1, layer:"METAL"});
+  poly([[WT + 0.35, ct - 0.8],[WT + 0.35, ct - dr - 0.9],[WT + 0.7, ct - dr - 0.9]], {w:0.6, layer:"METAL"});
+  call(WT*0.5, ct + 0.2, "R", "Prefinished metal coping with continuous cleat (by others)");
+
+  return {P, C, L, WT, T, H, deckBot, wallBot, top: ct + 0.6};
+}
+
+/* ---------- hatching: lines clipped to a rectangle ---------- */
+function hatchLines(r){
+  const out = [], step = {insul:1.1, board:0.5, cmu:1.2, conc:0, wood:0}[r.hatch] ?? 0;
+  const clip = (x0,y0,x1,y1) => { // Liang-Barsky
+    let t0 = 0, t1 = 1; const dx = x1-x0, dy = y1-y0, p = [-dx, dx, -dy, dy], q = [x0 - r.x, r.x + r.w - x0, y0 - r.y, r.y + r.h - y0];
+    for(let i=0;i<4;i++){ if(p[i] === 0){ if(q[i] < 0) return null; } else { const t = q[i]/p[i]; if(p[i] < 0){ if(t > t1) return null; if(t > t0) t0 = t; } else { if(t < t0) return null; if(t < t1) t1 = t; } } }
+    return [x0 + t0*dx, y0 + t0*dy, x0 + t1*dx, y0 + t1*dy];
+  };
+  if(r.hatch === "insul"){ // zig-zag batt-style line for rigid insulation
+    const n = Math.max(2, Math.round(r.w / step)); let prev = null;
+    for(let i=0;i<=n;i++){ const x = r.x + r.w*i/n, y = i % 2 ? r.y + r.h*0.85 : r.y + r.h*0.15; if(prev) out.push([prev[0], prev[1], x, y]); prev = [x, y]; }
+  } else if(r.hatch === "board" || r.hatch === "cmu"){
+    for(let k = -r.h; k < r.w + r.h; k += step){ const c = clip(r.x + k, r.y, r.x + k + r.h, r.y + r.h); if(c) out.push(c); }
+    if(r.hatch === "cmu") for(let k = -r.h; k < r.w + r.h; k += step*2){ const c = clip(r.x + k + r.h, r.y, r.x + k, r.y + r.h); if(c) out.push(c); }
+  } else if(r.hatch === "wood"){ out.push([r.x, r.y, r.x + r.w, r.y + r.h], [r.x, r.y + r.h, r.x + r.w, r.y]); }
+  else if(r.hatch === "conc"){ // stipple: small triangles
+    let s = 7; const rnd = () => (s = (s*9301 + 49297) % 233280) / 233280;
+    const n = Math.round(r.w * r.h / 3);
+    for(let i=0;i<n;i++){ const x = r.x + 0.4 + rnd()*(r.w - 0.8), y = r.y + 0.4 + rnd()*(r.h - 0.8), a = 0.22; out.push([x, y, x + a, y], [x + a, y, x + a/2, y + a*0.85], [x + a/2, y + a*0.85, x, y]); }
+  }
+  return out;
+}
+
+/* ---------- callout layout: labels in a column on each side, spread so they don't overlap ---------- */
+function wrapTxt(t, n){ const w = String(t).split(" "), L = []; let s = ""; w.forEach(x=>{ if((s + " " + x).trim().length > n){ L.push(s.trim()); s = x; } else s += " " + x; }); if(s.trim()) L.push(s.trim()); return L; }
+function layout(m){
+  const LH = 1.05, colW = 24, gap = 0.7;
+  const left = m.C.filter(c=>c.side === "L"), right = m.C.filter(c=>c.side === "R");
+  const place = (arr, lx) => {
+    arr.sort((a,b)=>b.y - a.y);
+    arr.forEach(c=>{ c.lines = wrapTxt(c.t, 40); c.h = c.lines.length*LH; });
+    let yTop = Infinity; arr.forEach(c=>{ const want = c.y + c.h/2 - LH*0.75; c.ly = Math.min(want, yTop); yTop = c.ly - c.h - gap; });
+    const low = Math.min(...arr.map(c=>c.ly - c.h)), floor = m.wallBot;
+    if(low < floor){ const d = floor - low; arr.forEach(c=>c.ly += d); }
+    arr.forEach(c=>c.lx = lx);
+  };
+  place(left, -m.L - 4 - colW); place(right, m.WT + 5);
+  left.forEach(c=>c.align = "L"); right.forEach(c=>c.align = "L");
+  const ys = m.C.flatMap(c=>[c.ly + LH, c.ly - c.h]).concat([m.top, m.wallBot]);
+  return {x0: -m.L - 6 - colW, x1: m.WT + 7 + colW, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1, LH, colW};
+}
+
+/* ---------- SVG ---------- */
+function toSvg(m, B){
+  const W = B.x1 - B.x0, Hh = B.y1 - B.y0, X = x => (x - B.x0).toFixed(2), Y = y => (B.y1 - y).toFixed(2);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(1)} ${(Hh + 4).toFixed(1)}" font-family="Helvetica,Arial,sans-serif">`;
+  m.P.forEach(p=>{
+    if(p.t === "rect"){
+      s += `<rect x="${X(p.x)}" y="${Y(p.y + p.h)}" width="${p.w.toFixed(2)}" height="${p.h.toFixed(2)}" fill="${p.fill || "#fff"}" stroke="#222" stroke-width="0.09"${p.dash ? ' stroke-dasharray="0.6 0.4"' : ""}/>`;
+      if(p.hatch) hatchLines(p).forEach(l=>s += `<line x1="${X(l[0])}" y1="${Y(l[1])}" x2="${X(l[2])}" y2="${Y(l[3])}" stroke="#555" stroke-width="0.05"/>`);
+    } else s += `<polyline points="${p.pts.map(q=>X(q[0]) + "," + Y(q[1])).join(" ")}" fill="none" stroke="${p.color || "#111"}" stroke-width="${(p.w*0.12).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  m.C.forEach(c=>{
+    const tx = c.side === "L" ? c.lx + B.colW : c.lx, ty = c.ly - 0.35;
+    s += `<polyline points="${X(c.x)},${Y(c.y)} ${X(tx + (c.side === "L" ? 0.4 : -0.4))},${Y(ty)} ${X(tx + (c.side === "L" ? 0.1 : -0.1))},${Y(ty)}" fill="none" stroke="#0b4a8b" stroke-width="0.07"/><circle cx="${X(c.x)}" cy="${Y(c.y)}" r="0.22" fill="#0b4a8b"/>`;
+    c.lines.forEach((ln,i)=>s += `<text x="${X(c.side === "L" ? tx : tx)}" y="${Y(c.ly - i*B.LH)}" font-size="0.82" fill="#111" text-anchor="${c.side === "L" ? "end" : "start"}">${esc(ln)}</text>`);
+  });
+  s += `<text x="${X(B.x0 + 1)}" y="${(Hh + 2.6).toFixed(2)}" font-size="1.25" font-weight="700" fill="#0b4a8b">PARAPET WALL WITH METAL COPING${projName() ? " – " + esc(projName().toUpperCase()) : ""}</text>`;
+  s += `<text x="${X(B.x1 - 1)}" y="${(Hh + 2.6).toFixed(2)}" font-size="0.9" fill="#555" text-anchor="end">Parapet ${m.H}" above roof · not to scale on screen</text>`;
+  return s + "</svg>";
+}
+
+/* ---------- PDF (letter landscape) ---------- */
+async function toPdf(m, B){
+  const {PDFDocument, StandardFonts, rgb} = PDFLib, doc = await PDFDocument.create(), pg = doc.addPage([792, 612]);
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = B.x1 - B.x0, Hh = B.y1 - B.y0, avail = {w: 720, h: 470};
+  const fit = Math.min(avail.w / W, avail.h / Hh), std = 0.125*72;   // 1-1/2" = 1'-0" is 0.125 in/in
+  const k = fit >= std ? std : fit, ox = 36 + (avail.w - W*k)/2, oy = 90 + (avail.h - Hh*k)/2;
+  const X = x => ox + (x - B.x0)*k, Y = y => oy + (y - B.y0)*k, hx = c => { const v = parseInt((c||"#111111").slice(1),16); return rgb((v>>16&255)/255, (v>>8&255)/255, (v&255)/255); };
+  const ln = (x0,y0,x1,y1,w,c,dash) => pg.drawLine({start:{x:X(x0),y:Y(y0)}, end:{x:X(x1),y:Y(y1)}, thickness:w, color:hx(c), dashArray:dash});
+  m.P.forEach(p=>{
+    if(p.t === "rect"){
+      if(p.fill) pg.drawRectangle({x:X(p.x), y:Y(p.y), width:p.w*k, height:p.h*k, color:hx(p.fill)});
+      hatchLines(p).forEach(l=>ln(l[0],l[1],l[2],l[3],0.35,"#666666"));
+      const c = [[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h],[p.x,p.y]];
+      for(let i=0;i<4;i++) ln(c[i][0],c[i][1],c[i+1][0],c[i+1][1],0.6,"#222222", p.dash ? [3,2] : undefined);
+    } else for(let i=0;i<p.pts.length-1;i++) ln(p.pts[i][0],p.pts[i][1],p.pts[i+1][0],p.pts[i+1][1], p.w, p.color || "#111111");
+  });
+  const fs = Math.max(5.5, Math.min(7.5, 0.82*k));
+  m.C.forEach(c=>{
+    const tx = c.side === "L" ? c.lx + B.colW : c.lx, ty = c.ly - 0.35, e = c.side === "L" ? 0.4 : -0.4;
+    ln(c.x, c.y, tx + e, ty, 0.5, "#0b4a8b"); ln(tx + e, ty, tx + e*0.25, ty, 0.5, "#0b4a8b");
+    pg.drawCircle({x:X(c.x), y:Y(c.y), size:1.4, color:hx("#0b4a8b")});
+    c.lines.forEach((t,i)=>{ const w = F.widthOfTextAtSize(t, fs); pg.drawText(t, {x: c.side === "L" ? X(tx) - w : X(tx), y: Y(c.ly - i*B.LH) - fs*0.2, size:fs, font:F, color:hx("#111111")}); });
+  });
+  // title block
+  pg.drawRectangle({x:36, y:24, width:720, height:52, borderColor:hx("#0b4a8b"), borderWidth:1});
+  pg.drawText("PARAPET WALL WITH METAL COPING", {x:46, y:56, size:13, font:FB, color:hx("#0b4a8b")});
+  pg.drawText((projName() ? projName() + "  |  " : "") + `Parapet ${m.H}" above roof  |  Scale: ${k === std ? '1-1/2" = 1\'-0"' : "NTS"}`, {x:46, y:40, size:8.5, font:F, color:hx("#333333")});
+  pg.drawText("Compass Sales Group  |  Prototype detail: verify against Carlisle standard details, the current Carlisle", {x:420, y:56, size:6.5, font:F, color:hx("#555555")});
+  pg.drawText("specification and the approved shop drawings. Not an engineered drawing.", {x:420, y:47, size:6.5, font:F, color:hx("#555555")});
+  pg.drawText(new Date().toLocaleDateString("en-US"), {x:420, y:34, size:6.5, font:F, color:hx("#555555")});
+  return doc.save();
+}
+
+/* ---------- DXF (R12, inches) ---------- */
+function toDxf(m, B){
+  const o = ["0","SECTION","2","HEADER","9","$INSUNITS","70","1","9","$MEASUREMENT","70","0","0","ENDSEC","0","SECTION","2","ENTITIES"];
+  const line = (x0,y0,x1,y1,layer) => o.push("0","LINE","8",layer,"10",x0.toFixed(4),"20",y0.toFixed(4),"30","0","11",x1.toFixed(4),"21",y1.toFixed(4),"31","0");
+  const text = (x,y,h,t,layer,right) => { o.push("0","TEXT","8",layer,"10",x.toFixed(4),"20",y.toFixed(4),"30","0","40",h.toFixed(3),"1",t.replace(/®/g,"%%174").replace(/™/g,"(TM)")); if(right) o.push("72","2","11",x.toFixed(4),"21",y.toFixed(4),"31","0"); };
+  m.P.forEach(p=>{
+    if(p.t === "rect"){ const c = [[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h],[p.x,p.y]]; for(let i=0;i<4;i++) line(c[i][0],c[i][1],c[i+1][0],c[i+1][1], p.layer || "0"); hatchLines(p).forEach(l=>line(l[0],l[1],l[2],l[3], (p.layer || "0") + "-HATCH")); }
+    else for(let i=0;i<p.pts.length-1;i++) line(p.pts[i][0],p.pts[i][1],p.pts[i+1][0],p.pts[i+1][1], p.layer || "0");
+  });
+  m.C.forEach(c=>{ const tx = c.side === "L" ? c.lx + B.colW : c.lx, ty = c.ly - 0.35, e = c.side === "L" ? 0.4 : -0.4;
+    line(c.x, c.y, tx + e, ty, "NOTES"); line(tx + e, ty, tx + e*0.25, ty, "NOTES");
+    c.lines.forEach((t,i)=>text(tx, c.ly - i*B.LH - 0.3, 0.6, t, "NOTES", c.side === "L")); });
+  text(B.x0 + 1, B.y0 - 2, 1, "PARAPET WALL WITH METAL COPING" + (projName() ? " - " + projName().toUpperCase() : ""), "TITLE");
+  o.push("0","ENDSEC","0","EOF");
+  return o.join("\r\n");
+}
+
+/* ---------- page ---------- */
+let M = null, BX = null;
+function render(){ M = build(); BX = layout(M); $("svg").innerHTML = toSvg(M, BX); }
+const fileBase = () => "Parapet detail" + (projName() ? " - " + projName().replace(/[\\/:*?"<>|]/g, "") : "");
+const dl = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500); };
+$("pdf").onclick = async () => dl(new Blob([await toPdf(M, BX)], {type:"application/pdf"}), fileBase() + ".pdf");
+$("dxf").onclick = () => dl(new Blob([toDxf(M, BX)], {type:"application/dxf"}), fileBase() + ".dxf");
+fillRoofs(); jobSettings();
+["H","nail","wall","top","deck","sys"].forEach(id=>$(id).addEventListener("input", render));
+$("roof").addEventListener("change", ()=>{ jobSettings(); render(); });
+render();
+</script>
+</body></html>
